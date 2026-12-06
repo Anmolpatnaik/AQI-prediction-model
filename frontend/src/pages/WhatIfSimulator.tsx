@@ -25,6 +25,8 @@ import {
   type SimulatorPreset,
 } from "../api/client";
 import { AqiBadge, getCpcbMeta } from "../components/AqiBadge";
+import { CpcbScaleBar } from "../components/CpcbScaleBar";
+import { EnvironmentalScene } from "../components/EnvironmentalScene";
 import { SectionCard } from "../components/ui/SectionCard";
 
 const DEFAULT_BHUBANESWAR_PAYLOAD: SimulatePayload = {
@@ -134,11 +136,12 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
   );
   const [baselineResult, setBaselineResult] = useState<SimulateResponse | null>(null);
   const [simResult, setSimResult] = useState<SimulateResponse | null>(null);
-  const [simulating, setSimulating] = useState<boolean>(false);
+  const [simulating, setSimulating] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const lockNextResultAsBaselineRef = useRef<boolean>(true);
+  const hasInitialResultRef = useRef<boolean>(false);
 
   useEffect(() => {
     apiClient
@@ -171,8 +174,9 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
     }
   }, [handoffPayload]);
 
-  // 150ms debounced /api/simulate with AbortController
+  // Immediate initial fetch (0ms) then 150ms debounced /api/simulate with AbortController
   useEffect(() => {
+    const delayMs = hasInitialResultRef.current ? 150 : 0;
     const timer = window.setTimeout(async () => {
       if (abortRef.current) {
         abortRef.current.abort();
@@ -185,6 +189,7 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
       try {
         const res = await apiClient.simulate(payload, controller.signal);
         if (controller.signal.aborted) return;
+        hasInitialResultRef.current = true;
         setSimResult(res);
         if (lockNextResultAsBaselineRef.current) {
           setBaselineResult(res);
@@ -199,7 +204,7 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
           setSimulating(false);
         }
       }
-    }, 150);
+    }, delayMs);
 
     return () => {
       window.clearTimeout(timer);
@@ -210,6 +215,9 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
     setActivePresetId(preset.id);
     setSourceLabel(preset.label);
     lockNextResultAsBaselineRef.current = true;
+    hasInitialResultRef.current = false;
+    setSimResult(null);
+    setBaselineResult(null);
     setPayload(preset.payload);
     setResetAnchor(preset.payload);
   };
@@ -296,7 +304,7 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Top Scenario & Experiment Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2">
@@ -381,84 +389,133 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
           )
         }
       >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {/* Baseline AQI */}
-          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-              Baseline AQI
-            </div>
-            <div className="mt-2 text-4xl font-extrabold tabular-nums tracking-tight text-[#0F172A]">
-              {Math.round(baselineAqi)}
-            </div>
-            <div className="mt-3">
-              <AqiBadge
-                aqi={baselineAqi}
-                category={baselineResult?.cpcb_category}
-                size="md"
-              />
-            </div>
-          </div>
-
-          {/* Simulated AQI */}
+        {!simResult ? (
           <div
-            className="rounded-2xl border p-5"
-            style={{
-              borderColor: currentMeta.borderTint,
-              backgroundColor: currentMeta.bgTint,
-            }}
+            className="grid grid-cols-1 gap-4 lg:grid-cols-12 animate-pulse"
+            aria-busy="true"
+            aria-label="Loading simulated AQI prediction"
           >
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-              Simulated AQI
+            <div className="min-h-[250px] sm:min-h-[280px] rounded-2xl bg-slate-900/90 p-6 flex flex-col justify-between lg:col-span-7">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-3">
+                  <div className="h-5 w-40 rounded-full bg-white/15" />
+                  <div className="h-16 w-32 rounded-lg bg-white/20" />
+                </div>
+                <div className="h-16 w-40 rounded-xl bg-white/10" />
+              </div>
+              <div className="h-12 w-full rounded-xl bg-white/10" />
             </div>
-            <div
-              className="mt-2 text-5xl font-extrabold tabular-nums tracking-tight"
-              style={{ color: currentMeta.textColor }}
-            >
-              {Math.round(currentAqi)}
-            </div>
-            <div className="mt-3">
-              <AqiBadge
-                aqi={currentAqi}
-                category={simResult?.cpcb_category}
-                size="md"
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
+              <div className="h-28 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4" />
+              <div className="h-28 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4" />
             </div>
           </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Expressive Live Simulated Environmental Scene */}
+            <EnvironmentalScene
+              aqi={currentAqi}
+              category={simResult.cpcb_category}
+              humidityPct={payload.humidity_pct}
+              windSpeedKmh={payload.wind_speed_kmh}
+              precipMm={payload.precip_mm}
+              variant="compact"
+              className="lg:col-span-7"
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/45 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-200 backdrop-blur-sm ring-1 ring-white/15">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: currentMeta.color }}
+                    />
+                    Simulated AQI Response
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-4">
+                    <span className="text-6xl font-extrabold leading-none tabular-nums tracking-tight text-white drop-shadow-md sm:text-7xl">
+                      {Math.round(currentAqi)}
+                    </span>
+                    <span
+                      className="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold text-slate-950 shadow-sm"
+                      style={{ backgroundColor: currentMeta.color }}
+                    >
+                      {simResult.cpcb_category}
+                    </span>
+                  </div>
+                </div>
 
-          {/* Net Absolute & Percentage Change */}
-          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-              Change vs. Baseline
-            </div>
-            <div
-              className={`mt-2 flex flex-wrap items-baseline gap-2 text-3xl font-extrabold tabular-nums ${
-                absDelta < 0
-                  ? "text-[#0D9488]"
-                  : absDelta > 0
-                    ? "text-[#EF4444]"
-                    : "text-[#0F172A]"
-              }`}
-            >
-              <span className="inline-flex items-center gap-1">
-                {absDelta < 0 ? (
-                  <ArrowDownRight className="h-6 w-6" />
-                ) : absDelta > 0 ? (
-                  <ArrowUpRight className="h-6 w-6" />
-                ) : null}
-                {absDelta > 0 ? `+${absDelta}` : `${absDelta}`} pts
-              </span>
-              <span className="text-base font-bold">
-                ({pctDelta > 0 ? `+${pctDelta}%` : `${pctDelta}%`})
-              </span>
-            </div>
-            <div className="mt-3 text-xs text-[#64748B]">
-              Primary SHAP driver:{" "}
-              <strong className="text-[#0F172A]">
-                {simResult?.dominant_driver || "PM2.5"}
-              </strong>
+                <div className="shrink-0 rounded-xl border border-white/15 bg-slate-950/35 px-3.5 py-2.5 text-xs backdrop-blur-md">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-300">
+                    Simulated Weather
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-semibold tabular-nums text-white">
+                    <span>{payload.temp_c}°C</span>
+                    <span>{payload.humidity_pct}% RH</span>
+                    <span>{payload.wind_speed_kmh} km/h</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 backdrop-blur-sm">
+                <CpcbScaleBar aqi={currentAqi} tone="dark" />
+              </div>
+            </EnvironmentalScene>
+
+            {/* Baseline vs. Delta Readout Stack */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
+              {/* Baseline AQI */}
+              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                    Baseline AQI
+                  </div>
+                  <AqiBadge
+                    aqi={baselineAqi}
+                    category={baselineResult?.cpcb_category}
+                    size="sm"
+                  />
+                </div>
+                <div className="mt-2.5 text-4xl font-extrabold tabular-nums tracking-tight text-[#0F172A]">
+                  {Math.round(baselineAqi)}
+                </div>
+              </div>
+
+              {/* Net Absolute & Percentage Change */}
+              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                  Change vs. Baseline
+                </div>
+                <div
+                  className={`mt-2.5 flex flex-wrap items-baseline gap-2 text-2xl font-extrabold tabular-nums sm:text-3xl ${
+                    absDelta < 0
+                      ? "text-[#0D9488]"
+                      : absDelta > 0
+                        ? "text-[#EF4444]"
+                        : "text-[#0F172A]"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    {absDelta < 0 ? (
+                      <ArrowDownRight className="h-5 w-5" />
+                    ) : absDelta > 0 ? (
+                      <ArrowUpRight className="h-5 w-5" />
+                    ) : null}
+                    {absDelta > 0 ? `+${absDelta}` : `${absDelta}`} pts
+                  </span>
+                  <span className="text-sm font-bold sm:text-base">
+                    ({pctDelta > 0 ? `+${pctDelta}%` : `${pctDelta}%`})
+                  </span>
+                </div>
+                <div className="mt-2 text-xs text-[#64748B]">
+                  Primary SHAP driver:{" "}
+                  <strong className="text-[#0F172A]">
+                    {simResult.dominant_driver || "PM2.5"}
+                  </strong>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {simResult && (
           <div

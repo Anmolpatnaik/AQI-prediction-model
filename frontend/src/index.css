@@ -16,3 +16,63 @@ body {
 input[type="range"] {
   accent-color: #0D9488;
 }
+
+@keyframes airpulse-cloud-drift {
+  0% {
+    transform: translate3d(-4%, 0, 0);
+  }
+  50% {
+    transform: translate3d(4%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-4%, 0, 0);
+  }
+}
+
+@keyframes airpulse-mist-breathe {
+  0% {
+    transform: translate3d(-2.5%, 0, 0);
+    opacity: 0.88;
+  }
+  50% {
+    transform: translate3d(2.5%, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-2.5%, 0, 0);
+    opacity: 0.88;
+  }
+}
+
+@keyframes airpulse-rain-fall {
+  0% {
+    transform: translate3d(0, -18px, 0);
+  }
+  100% {
+    transform: translate3d(-12px, 28px, 0);
+  }
+}
+
+.airpulse-anim-cloud {
+  animation: airpulse-cloud-drift var(--airpulse-cloud-duration, 38s) ease-in-out infinite;
+  will-change: transform;
+}
+
+.airpulse-anim-mist {
+  animation: airpulse-mist-breathe 18s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.airpulse-anim-rain {
+  animation: airpulse-rain-fall var(--airpulse-rain-duration, 0.9s) linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .airpulse-anim-cloud,
+  .airpulse-anim-mist,
+  .airpulse-anim-rain {
+    animation: none !important;
+    transform: none !important;
+  }
+}

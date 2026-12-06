@@ -41,8 +41,10 @@ import {
   type LocationSearchItem,
   type SimulatePayload,
 } from "../api/client";
-import { AqiBadge, getCpcbMeta } from "../components/AqiBadge";
+import { getCpcbMeta } from "../components/AqiBadge";
 import { CpcbLegend } from "../components/CpcbLegend";
+import { CpcbScaleBar } from "../components/CpcbScaleBar";
+import { EnvironmentalScene } from "../components/EnvironmentalScene";
 import { SectionCard } from "../components/ui/SectionCard";
 
 const BHUBANESWAR = {
@@ -158,25 +160,33 @@ const MapController: React.FC<MapControllerProps> = ({ target, onMapClick }) => 
   return null;
 };
 
-const SummarySkeleton: React.FC = () => (
-  <div className="animate-pulse space-y-4" aria-busy="true" aria-label="Loading location AQI data">
-    <div className="flex flex-wrap gap-2">
-      <div className="h-6 w-56 rounded-full bg-slate-200" />
-      <div className="h-6 w-36 rounded-full bg-slate-100" />
-    </div>
-    <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-      <div className="flex items-center justify-between">
-        <div className="space-y-2.5">
-          <div className="h-3 w-36 rounded bg-slate-200" />
-          <div className="h-12 w-24 rounded bg-slate-200" />
-        </div>
-        <div className="space-y-2 text-right">
-          <div className="ml-auto h-7 w-28 rounded-full bg-slate-200" />
-          <div className="ml-auto h-3 w-24 rounded bg-slate-200" />
-        </div>
+const HeroSkeleton: React.FC = () => (
+  <div
+    className="min-h-[340px] sm:min-h-[380px] lg:min-h-[410px] animate-pulse rounded-2xl border border-[#E2E8F0] bg-slate-900/90 p-6 flex flex-col justify-between"
+    aria-busy="true"
+    aria-label="Loading atmospheric AQI hero"
+  >
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="space-y-2.5">
+        <div className="h-7 w-52 rounded bg-white/15" />
+        <div className="h-4 w-72 rounded bg-white/10" />
       </div>
-      <div className="mt-4 h-3.5 w-full rounded bg-slate-200" />
+      <div className="h-6 w-44 rounded-full bg-white/10" />
     </div>
+    <div className="my-6 flex flex-wrap items-center justify-between gap-6">
+      <div className="space-y-3">
+        <div className="h-5 w-44 rounded-full bg-white/15" />
+        <div className="h-20 w-40 rounded-lg bg-white/20" />
+      </div>
+      <div className="h-28 w-56 rounded-2xl bg-white/10" />
+    </div>
+    <div className="h-12 w-full rounded-xl bg-white/10" />
+  </div>
+);
+
+const SummarySkeleton: React.FC = () => (
+  <div className="animate-pulse space-y-4" aria-busy="true" aria-label="Loading location metrics">
+    <div className="h-16 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]" />
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
       {Array.from({ length: 6 }).map((_, idx) => (
         <div key={idx} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
@@ -185,7 +195,7 @@ const SummarySkeleton: React.FC = () => (
         </div>
       ))}
     </div>
-    <div className="h-11 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]" />
+    <div className="h-12 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]" />
     <div className="h-11 rounded-xl bg-slate-200" />
   </div>
 );
@@ -583,7 +593,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
   const headerLocation = selectedLoc ? selectedLoc.location : pendingMeta;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Top Location Search & Quick Actions Bar — z-[1100] above Leaflet panes */}
       <div className="relative z-[1100] flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center">
         <div ref={searchBoxRef} className="relative flex-1">
@@ -689,13 +699,204 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
         </div>
       </div>
 
-      {/* Row 1: Spacious Interactive Map + Current Location Intelligence Card (no nested scrollbars) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Hero Row: Full-Width Expressive Cinematic Environmental Banner */}
+      {loadingLoc ? (
+        <HeroSkeleton />
+      ) : locError ? (
+        <div className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 shadow-sm">
+          <div className="font-semibold">
+            Unable to load AQI estimate for {headerLocation.name}
+          </div>
+          <p className="text-xs leading-relaxed text-red-700">{locError}</p>
+          <div className="flex flex-wrap gap-2">
+            {lastRequestParams && (
+              <button
+                type="button"
+                onClick={() => loadLocation(lastRequestParams)}
+                className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700"
+              >
+                Retry
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleResetBhubaneswar}
+              className="rounded-lg border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+            >
+              Reset to Bhubaneswar
+            </button>
+          </div>
+        </div>
+      ) : selectedLoc && currentMeta ? (
+        <EnvironmentalScene
+          aqi={selectedLoc.current.aqi}
+          category={selectedLoc.current.cpcb_category}
+          humidityPct={selectedLoc.current.weather.humidity_pct}
+          windSpeedKmh={selectedLoc.current.weather.wind_speed_kmh}
+          precipMm={selectedLoc.current.weather.precip_mm}
+          updatedAt={selectedLoc.updated_at}
+          variant="hero"
+        >
+          {/* Top Bar inside Hero: Location Identity & Data Provenance */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/45 px-2.5 py-1 text-[11px] font-medium text-teal-200 backdrop-blur-sm ring-1 ring-white/15">
+                  <MapPin className="h-3.5 w-3.5 text-teal-300" />
+                  India Overview · {selectedLoc.today_estimate_date}
+                </span>
+                {selectedLoc.is_live_atmospheric ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/45 px-2.5 py-1 text-[11px] font-medium text-slate-100 backdrop-blur-sm ring-1 ring-white/15">
+                    <Radio className="h-3 w-3 text-teal-300" />
+                    CAMS Atmospheric Estimate
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-950/70 px-2.5 py-1 text-[11px] font-semibold text-amber-200 backdrop-blur-sm ring-1 ring-amber-400/40">
+                    <AlertTriangle className="h-3 w-3 text-amber-300" />
+                    Historical Seasonal Fallback
+                  </span>
+                )}
+              </div>
+
+              <h1 className="mt-2.5 truncate text-2xl font-bold tracking-tight text-white drop-shadow-sm sm:text-3xl">
+                {headerLocation.name}
+              </h1>
+              <p className="mt-0.5 text-xs text-slate-200/90">
+                {[headerLocation.district, headerLocation.state]
+                  .filter(Boolean)
+                  .join(", ") || "India"}{" "}
+                ·{" "}
+                <span className="font-mono tabular-nums">
+                  {headerLocation.lat.toFixed(2)}°N, {headerLocation.lon.toFixed(2)}°E
+                </span>
+              </p>
+            </div>
+
+            <div className="flex flex-col items-start gap-1.5 sm:items-end">
+              <div className="group relative inline-flex items-center">
+                {selectedLoc.is_historical_training_hub ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/55 px-3 py-1 text-[11px] font-medium text-emerald-200 backdrop-blur-sm ring-1 ring-emerald-400/30">
+                    Historical Training Hub · {selectedLoc.nearest_cpcb_city}
+                    <Info className="h-3 w-3 opacity-85" />
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/55 px-3 py-1 text-[11px] font-medium text-teal-200 backdrop-blur-sm ring-1 ring-teal-400/30">
+                    Atmospheric Grid Estimate — Unseen Training Location (
+                    {selectedLoc.distance_km} km from {selectedLoc.nearest_cpcb_city})
+                    <Info className="h-3 w-3 opacity-85" />
+                  </span>
+                )}
+                <div className="pointer-events-none absolute right-0 top-full z-30 mt-1.5 hidden w-72 rounded-xl border border-[#E2E8F0] bg-white p-3 text-[11px] leading-relaxed text-[#64748B] shadow-xl group-hover:block">
+                  {selectedLoc.is_historical_training_hub
+                    ? "Included in the 2015–Jul 2020 Kaggle CPCB training dataset. Current AQI is modeled from Copernicus CAMS atmospheric grids + LightGBM (not a physical station feed)."
+                    : "Not part of the 26-city 2015–Jul 2020 Kaggle training dataset (absence from training data does not prove absence of physical monitors). Predictions use CAMS atmospheric grids + 3-nearest-training-hub IDW seasonal baselines."}
+                </div>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-200/90">
+                <Clock className="h-3 w-3 shrink-0" />
+                <span>
+                  Updated {formatIstTimestamp(selectedLoc.updated_at)} ·{" "}
+                  {selectedLoc.is_historical_station
+                    ? "CPCB Ground Station"
+                    : "Modeled estimate (non-station)"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Visual Stage: Large AQI Readout + Floating Weather Capsule */}
+          <div className="my-5 flex flex-col gap-5 sm:my-6 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-200/90">
+                Current-Hour Estimated AQI
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-4 sm:gap-5">
+                <span className="text-6xl font-extrabold leading-none tabular-nums tracking-tight text-white drop-shadow-md sm:text-7xl lg:text-[88px]">
+                  {Math.round(selectedLoc.current.aqi)}
+                </span>
+
+                <div className="space-y-2">
+                  <span
+                    className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-bold text-slate-950 shadow-sm"
+                    style={{ backgroundColor: currentMeta.color }}
+                  >
+                    {selectedLoc.current.cpcb_category}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-100 sm:text-sm">
+                    <span>
+                      Dominant:{" "}
+                      <strong className="font-semibold text-white">
+                        {selectedLoc.current.dominant_pollutant}
+                      </strong>
+                    </span>
+                    <span className="tabular-nums text-slate-200">
+                      PM2.5{" "}
+                      <strong className="font-semibold text-white">
+                        {selectedLoc.current.pollutants.pm25}
+                      </strong>{" "}
+                      µg/m³
+                    </span>
+                    <span className="tabular-nums text-slate-200">
+                      PM10{" "}
+                      <strong className="font-semibold text-white">
+                        {selectedLoc.current.pollutants.pm10}
+                      </strong>{" "}
+                      µg/m³
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Clean Frosted Atmospheric Weather Capsule */}
+            <div className="shrink-0 rounded-2xl border border-white/15 bg-slate-950/35 px-4 py-3.5 backdrop-blur-md sm:min-w-[250px]">
+              <div className="flex items-center justify-between gap-4">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200">
+                  <Thermometer className="h-4 w-4 text-teal-300" />
+                  Temperature
+                </div>
+                <span className="text-3xl font-bold tabular-nums tracking-tight text-white">
+                  {selectedLoc.current.weather.temp_c}°C
+                </span>
+              </div>
+              <div className="mt-2.5 grid grid-cols-3 gap-3 border-t border-white/15 pt-2.5 text-[11px]">
+                <div>
+                  <span className="block text-slate-300">Humidity</span>
+                  <span className="font-semibold tabular-nums text-white">
+                    {selectedLoc.current.weather.humidity_pct}%
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-slate-300">Wind</span>
+                  <span className="font-semibold tabular-nums text-white">
+                    {selectedLoc.current.weather.wind_speed_kmh} km/h
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-slate-300">Pressure</span>
+                  <span className="font-semibold tabular-nums text-white">
+                    {Math.round(selectedLoc.current.weather.pressure_hpa)} hPa
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Dynamic Indian CPCB Severity Scale Indicator */}
+          <div className="rounded-xl border border-white/15 bg-slate-950/40 px-4 py-2.5 backdrop-blur-sm">
+            <CpcbScaleBar aqi={selectedLoc.current.aqi} tone="dark" />
+          </div>
+        </EnvironmentalScene>
+      ) : null}
+
+      {/* Row 2: Interactive India Map + Pollutants, Weather & Action Card */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Compass className="h-4 w-4 text-[#0D9488]" />
-              <span className="text-sm font-semibold text-[#0F172A]">
+              <span className="text-[15px] font-semibold text-[#0F172A]">
                 All-India Atmospheric Monitoring Map
               </span>
             </div>
@@ -706,7 +907,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
             </span>
           </div>
 
-          <div className="relative z-0 h-[420px] w-full sm:h-[520px] lg:flex-1 lg:min-h-[540px]">
+          <div className="relative z-0 h-[400px] w-full sm:h-[480px] lg:flex-1 lg:min-h-[480px]">
             <MapContainer
               center={[BHUBANESWAR.lat, BHUBANESWAR.lon]}
               zoom={5}
@@ -812,26 +1013,16 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
           </div>
         </div>
 
-        {/* Right Panel: Selected Location Hero + Pollutants + Weather + CTA */}
+        {/* Right Panel: CPCB Guidance + Pollutants + Weather + Simulator CTA */}
         <aside className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-5">
           <div className="space-y-4">
-            {/* Location Title & Coordinates */}
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[#0F172A]">
-                  <MapPin className="h-5 w-5 shrink-0 text-[#0D9488]" />
-                  <h2 className="truncate text-xl font-bold tracking-tight">
-                    {headerLocation.name}
-                  </h2>
-                </div>
-                <p className="mt-1 text-xs text-[#64748B]">
-                  {[headerLocation.district, headerLocation.state]
-                    .filter(Boolean)
-                    .join(", ") || "India"}{" "}
-                  ·{" "}
-                  <span className="font-mono tabular-nums">
-                    {headerLocation.lat.toFixed(2)}°N, {headerLocation.lon.toFixed(2)}°E
-                  </span>
+                <h2 className="truncate text-[15px] font-semibold tracking-tight text-[#0F172A]">
+                  Atmospheric Breakdown · {headerLocation.name}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#64748B]">
+                  Modeled surface pollutants, health guidance &amp; meteorology
                 </p>
               </div>
               {loadingLoc && (
@@ -844,114 +1035,31 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
             {loadingLoc ? (
               <SummarySkeleton />
             ) : locError ? (
-              <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-                <div className="font-semibold">Unable to load AQI estimate</div>
-                <p className="text-xs leading-relaxed text-red-700">{locError}</p>
-                <div className="flex flex-wrap gap-2">
-                  {lastRequestParams && (
-                    <button
-                      type="button"
-                      onClick={() => loadLocation(lastRequestParams)}
-                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700"
-                    >
-                      Retry
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleResetBhubaneswar}
-                    className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
-                  >
-                    Reset to Bhubaneswar
-                  </button>
-                </div>
+              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
+                Atmospheric pollutant breakdown is unavailable until the location estimate succeeds.
               </div>
             ) : selectedLoc && currentMeta ? (
               <>
-                {/* Provenance & Coverage Badges */}
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <div className="group relative inline-flex items-center">
-                      {selectedLoc.is_historical_training_hub ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
-                          Historical Training Hub · {selectedLoc.nearest_cpcb_city}
-                          <Info className="h-3 w-3 opacity-80" />
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2.5 py-1 text-[11px] font-medium text-[#0F766E]">
-                          Atmospheric Grid Estimate — Unseen Training Location (
-                          {selectedLoc.distance_km} km from {selectedLoc.nearest_cpcb_city})
-                          <Info className="h-3 w-3 opacity-80" />
-                        </span>
-                      )}
-                      <div className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-72 rounded-xl border border-[#E2E8F0] bg-white p-3 text-[11px] leading-relaxed text-[#64748B] shadow-lg group-hover:block">
-                        {selectedLoc.is_historical_training_hub
-                          ? "Included in the 2015–Jul 2020 Kaggle CPCB training dataset. Current AQI is modeled from Copernicus CAMS atmospheric grids + LightGBM (not a physical station feed)."
-                          : "Not part of the 26-city 2015–Jul 2020 Kaggle training dataset (absence from training data does not prove absence of physical monitors). Predictions use CAMS atmospheric grids + 3-nearest-training-hub IDW seasonal baselines."}
-                      </div>
-                    </div>
-
-                    {selectedLoc.is_live_atmospheric ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#0F172A]">
-                        <Radio className="h-3 w-3 text-[#0D9488]" />
-                        CAMS Atmospheric Estimate
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-                        <AlertTriangle className="h-3 w-3 text-amber-600" />
-                        Historical Seasonal Fallback (Not Live)
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
-                    <Clock className="h-3 w-3 shrink-0" />
-                    <span>
-                      Updated {formatIstTimestamp(selectedLoc.updated_at)} ·{" "}
-                      {selectedLoc.is_historical_station
-                        ? "CPCB Ground Station"
-                        : "Modeled estimate (non-station)"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Large Current-Hour AQI Hero Card */}
+                {/* CPCB Health Advisory Callout */}
                 <div
-                  className="rounded-2xl border p-5"
+                  className="rounded-xl border p-3.5 text-xs leading-relaxed text-[#0F172A]"
                   style={{
                     borderColor: currentMeta.borderTint,
                     backgroundColor: currentMeta.bgTint,
                   }}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                        Current-Hour Estimated AQI · {selectedLoc.today_estimate_date}
-                      </div>
-                      <div
-                        className="mt-1 text-5xl font-extrabold tabular-nums tracking-tight"
-                        style={{ color: currentMeta.textColor }}
-                      >
-                        {Math.round(selectedLoc.current.aqi)}
-                      </div>
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <AqiBadge
-                        aqi={selectedLoc.current.aqi}
-                        category={selectedLoc.current.cpcb_category}
-                        size="md"
-                      />
-                      <div className="mt-2.5 text-xs text-[#64748B]">
-                        Dominant Pollutant:{" "}
-                        <strong className="text-[#0F172A]">
-                          {selectedLoc.current.dominant_pollutant}
-                        </strong>
-                      </div>
-                    </div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span
+                      className="text-[11px] font-bold uppercase tracking-wider"
+                      style={{ color: currentMeta.textColor }}
+                    >
+                      CPCB Health Advisory · {selectedLoc.current.cpcb_category}
+                    </span>
+                    <span className="text-[11px] font-medium tabular-nums text-[#64748B]">
+                      24h Daily Seed: {Math.round(selectedLoc.today_daily_estimate_aqi)}
+                    </span>
                   </div>
-                  <p className="mt-3.5 border-t border-black/5 pt-3 text-xs leading-relaxed text-[#0F172A]/85">
-                    {selectedLoc.current.advisory}
-                  </p>
+                  <p className="text-[#0F172A]/90">{selectedLoc.current.advisory}</p>
                 </div>
 
                 {/* 6 Pollutant Metric Cards */}
