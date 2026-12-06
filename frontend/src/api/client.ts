@@ -325,18 +325,22 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const apiClient = {
   getHealth: () => fetchJson<HealthResponse>("/api/health"),
-  searchLocations: (q: string) =>
+  searchLocations: (q: string, signal?: AbortSignal) =>
     fetchJson<LocationSearchItem[]>(
-      `/api/locations/search?q=${encodeURIComponent(q)}`
+      `/api/locations/search?q=${encodeURIComponent(q)}`,
+      { signal }
     ),
   getLiveHubs: () => fetchJson<HubSummary[]>("/api/overview/live"),
-  getLocationOverview: (params: {
-    lat: number;
-    lon: number;
-    name?: string;
-    district?: string | null;
-    state?: string | null;
-  }) => {
+  getLocationOverview: (
+    params: {
+      lat: number;
+      lon: number;
+      name?: string;
+      district?: string | null;
+      state?: string | null;
+    },
+    signal?: AbortSignal
+  ) => {
     const qs = new URLSearchParams({
       lat: params.lat.toString(),
       lon: params.lon.toString(),
@@ -345,7 +349,8 @@ export const apiClient = {
     if (params.district) qs.set("district", params.district);
     if (params.state) qs.set("state", params.state);
     return fetchJson<LocationOverviewResponse>(
-      `/api/overview/location?${qs.toString()}`
+      `/api/overview/location?${qs.toString()}`,
+      { signal }
     );
   },
   simulate: (payload: SimulatePayload, signal?: AbortSignal) =>
