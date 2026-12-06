@@ -1,5 +1,6 @@
 {
   "default_city": "Bhubaneswar",
+  "historical_training_hub_count": 26,
   "hubs": [
     {
       "city": "Bhubaneswar",

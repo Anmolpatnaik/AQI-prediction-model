@@ -1,11 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
+  Clock,
   Compass,
   Droplets,
   Info,
   LocateFixed,
   MapPin,
+  Radio,
   RotateCcw,
   Search,
   Thermometer,
@@ -60,6 +63,30 @@ const MONTH_NAMES = [
   "Nov",
   "Dec",
 ];
+
+const CPCB_REF_LINES = [
+  { value: 50, label: "Good (50)", color: "#22C55E" },
+  { value: 100, label: "Satisfactory (100)", color: "#84CC16" },
+  { value: 200, label: "Moderate (200)", color: "#EAB308" },
+  { value: 300, label: "Poor (300)", color: "#F97316" },
+  { value: 400, label: "Very Poor (400)", color: "#EF4444" },
+];
+
+function formatIstTimestamp(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }) + " IST";
+  } catch {
+    return iso;
+  }
+}
 
 interface MapControllerProps {
   center: [number, number];
@@ -309,12 +336,37 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
       avg_aqi: pt.avg_aqi,
     })) || [];
 
-  const forecastChartData =
-    selectedLoc?.forecast_5d.map((d) => ({
-      date: d.date.slice(5),
-      predicted_aqi: d.predicted_aqi,
-      temp_c: d.temp_c,
-    })) || [];
+  const forecastChartData = useMemo(
+    () =>
+      selectedLoc?.forecast_5d.map((d) => ({
+        date: d.date.slice(5),
+        fullDate: d.date,
+        predicted_aqi: d.predicted_aqi,
+        cpcb_category: d.cpcb_category,
+        color: d.color,
+        temp_c: d.temp_c,
+      })) || [],
+    [selectedLoc]
+  );
+
+  // Tight, truthful Y-axis domain around actual forecast range (no value manipulation)
+  const forecastDomain = useMemo<[number, number]>(() => {
+    if (forecastChartData.length === 0) return [0, 300];
+    const vals = forecastChartData.map((d) => d.predicted_aqi);
+    const minVal = Math.min(...vals);
+    const maxVal = Math.max(...vals);
+    const low = Math.max(0, Math.floor((minVal - 20) / 10) * 10);
+    const high = Math.max(low + 30, Math.ceil((maxVal + 20) / 10) * 10);
+    return [low, high];
+  }, [forecastChartData]);
+
+  const visibleRefLines = useMemo(
+    () =>
+      CPCB_REF_LINES.filter(
+        (r) => r.value > forecastDomain[0] && r.value < forecastDomain[1]
+      ),
+    [forecastDomain]
+  );
 
   const currentMeta = selectedLoc
     ? getCpcbMeta(selectedLoc.current.aqi)
@@ -336,7 +388,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
               if (e.key === "Escape") setDropdownOpen(false);
             }}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search any Indian city, district, village, or PIN code (e.g., Bhubaneswar, Jajpur, Puri, 751001)..."
+            placeholder="Search any Indian city, district, village, or 6-digit PIN code (e.g., Bhubaneswar, Jajpur, 751001, 110001)..."
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none"
           />
           {searching && (
@@ -392,7 +444,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
 
       {/* 65% Map / 35% Locality Intelligence Drawer */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="relative h-[540px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-8 lg:h-[680px]">
+        <div className="relative h-[540px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-8 lg:h-[740px]">
           <MapContainer
             center={[BHUBANESWAR.lat, BHUBANESWAR.lon]}
             zoom={5}
@@ -428,7 +480,11 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                   center={[hub.lat, hub.lon]}
                   radius={hub.is_default || isSelected ? 10 : 7}
                   pathOptions={{
-                    color: isSelected ? "#0F172A" : "#FFFFFF",
+                    color: isSelected
+                      ? "#0F172A"
+                      : hub.is_historical_hub
+                        ? "#FFFFFF"
+                        : "#0284C7",
                     fillColor: hub.color,
                     fillOpacity: 0.92,
                     weight: isSelected ? 2.5 : 1.8,
@@ -447,10 +503,20 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                 >
                   <LeafletTooltip direction="top" offset={[0, -6]}>
                     <div className="text-xs font-semibold">
-                      {hub.city} {hub.is_default ? "(Default)" : ""}
+                      {hub.city}{" "}
+                      {hub.is_default
+                        ? "(Default Reference)"
+                        : hub.is_historical_hub
+                          ? "(Training Hub)"
+                          : ""}
                     </div>
                     <div className="text-[11px]">
-                      AQI {Math.round(hub.current_aqi)} · {hub.cpcb_category}
+                      Est. AQI {Math.round(hub.current_aqi)} · {hub.cpcb_category}
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      {hub.is_live_atmospheric
+                        ? "CAMS atmospheric estimate"
+                        : "Historical seasonal fallback"}
                     </div>
                   </LeafletTooltip>
                 </CircleMarker>
@@ -483,14 +549,14 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
             <Compass className="h-3.5 w-3.5 text-emerald-600" />
             <span>
               {loadingHubs
-                ? "Loading live CPCB hubs..."
-                : `${hubs.length} CPCB Hubs live · Click anywhere in India to evaluate rural/district AQI`}
+                ? "Loading CAMS hub estimates..."
+                : `26 Historical Training Hubs + Bhubaneswar Default · Click anywhere in India to evaluate`}
             </span>
           </div>
         </div>
 
         {/* Locality Intelligence Drawer */}
-        <aside className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4 lg:h-[680px] lg:overflow-y-auto">
+        <aside className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4 lg:h-[740px] lg:overflow-y-auto">
           {loadingLoc && !selectedLoc ? (
             <div className="flex h-full items-center justify-center text-sm text-slate-500">
               Analyzing Copernicus CAMS &amp; LightGBM inference...
@@ -500,8 +566,8 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
               {locError}
             </div>
           ) : selectedLoc && currentMeta ? (
-            <div className="space-y-4">
-              {/* Header + Coverage Transparency Pill */}
+            <div className="space-y-3.5">
+              {/* Header + Coverage & Data Provenance Pills */}
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -529,28 +595,64 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                   )}
                 </div>
 
-                <div className="group relative inline-flex items-center gap-1.5">
-                  {selectedLoc.coverage_mode === "monitored_hub" ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
-                      Monitored Hub · {selectedLoc.nearest_cpcb_city}
-                      <Info className="h-3 w-3 opacity-80" />
+                {/* Geographic Coverage Pill */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="group relative inline-flex items-center">
+                    {selectedLoc.is_historical_training_hub ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+                        Historical Training Hub · {selectedLoc.nearest_cpcb_city}
+                        <Info className="h-3 w-3 opacity-80" />
+                      </span>
+                    ) : selectedLoc.coverage_mode === "monitored_hub" ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700">
+                        Reference City (Unseen in Training) · {selectedLoc.nearest_cpcb_city}
+                        <Info className="h-3 w-3 opacity-80" />
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-medium text-cyan-700">
+                        Rural / District Grid · {selectedLoc.distance_km} km from{" "}
+                        {selectedLoc.nearest_cpcb_city}
+                        <Info className="h-3 w-3 opacity-80" />
+                      </span>
+                    )}
+                    <div className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-72 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600 shadow-lg group-hover:block">
+                      {selectedLoc.is_historical_training_hub
+                        ? "City included in the 2015–Jul 2020 Kaggle CPCB training dataset. Live AQI is still modeled from CAMS atmospheric grids + LightGBM (not a physical station feed)."
+                        : "Location was NOT part of the 2015–Jul 2020 CPCB training dataset. Zero-shot predictions use coarse ~40 km CAMS atmospheric grids + IDW regional seasonal baselines and carry higher local uncertainty."}
+                    </div>
+                  </div>
+
+                  {/* Data Provenance Pill */}
+                  {selectedLoc.is_live_atmospheric ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                      <Radio className="h-3 w-3 text-emerald-600" />
+                      CAMS Atmospheric Estimate
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-medium text-cyan-700">
-                      Rural / District Grid · {selectedLoc.distance_km} km from{" "}
-                      {selectedLoc.nearest_cpcb_city}
-                      <Info className="h-3 w-3 opacity-80" />
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                      <AlertTriangle className="h-3 w-3 text-amber-600" />
+                      Historical Seasonal Fallback (Not Live)
                     </span>
                   )}
-                  <div className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-72 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600 shadow-lg group-hover:block">
-                    Evaluated using live Copernicus CAMS atmospheric-weather
-                    grids and city-agnostic LightGBM/XGBoost ML inference.
-                    Seasonal baselines use{" "}
-                    {selectedLoc.coverage_mode === "monitored_hub"
-                      ? "local hub averages."
-                      : "3-nearest-hub IDW interpolation."}
-                  </div>
                 </div>
+
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <Clock className="h-3 w-3" />
+                  <span>
+                    Updated: {formatIstTimestamp(selectedLoc.updated_at)} ·{" "}
+                    {selectedLoc.is_historical_station
+                      ? "CPCB Ground Station"
+                      : "Modeled estimate (non-station)"}
+                  </span>
+                </div>
+
+                {!selectedLoc.is_historical_training_hub && (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                    <strong>Coverage note:</strong> Unseen/rural coordinate —
+                    seasonal curve uses 3-nearest-hub IDW interpolation; CAMS
+                    grid resolution (~40 km) may smooth local roadside spikes.
+                  </div>
+                )}
               </div>
 
               {/* Hero AQI Card */}
@@ -563,8 +665,8 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                      Current Estimated AQI
+                    <div className="text-xs font-medium uppercase tracking-wider text-slate-600">
+                      Today ({selectedLoc.today_estimate_date}) Est. AQI
                     </div>
                     <div
                       className="mt-1 text-4xl font-extrabold tracking-tight"
@@ -658,22 +760,25 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                 </span>
               </div>
 
-              {/* 5-Day ML Forecast Chart */}
+              {/* 5-Day ML Forecast Chart (Tomorrow..+5, tight honest Y-domain) */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-slate-800">
-                    5-Day Recursive XGBoost Forecast
+                    Next 5-Day Forecast (Tomorrow → +5d)
                   </h3>
                   <span className="text-[10px] text-slate-500">
-                    Zero same-day leakage
+                    Recursive XGBoost · IST
                   </span>
                 </div>
-                <div className="h-32 w-full">
+                <div className="h-36 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={forecastChartData}>
+                    <AreaChart
+                      data={forecastChartData}
+                      margin={{ top: 6, right: 8, left: 4, bottom: 2 }}
+                    >
                       <defs>
                         <linearGradient id="aqiGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#059669" stopOpacity={0.3} />
+                          <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
                           <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
@@ -683,11 +788,25 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                         tick={{ fill: "#64748B", fontSize: 10 }}
                       />
                       <YAxis
+                        domain={forecastDomain}
                         tick={{ fill: "#64748B", fontSize: 10 }}
-                        width={32}
+                        width={40}
+                        label={{
+                          value: "AQI",
+                          angle: -90,
+                          position: "insideLeft",
+                          fill: "#64748B",
+                          fontSize: 10,
+                        }}
                       />
-                      <ReferenceLine y={100} stroke="#84CC16" strokeDasharray="3 3" />
-                      <ReferenceLine y={200} stroke="#EAB308" strokeDasharray="3 3" />
+                      {visibleRefLines.map((rl) => (
+                        <ReferenceLine
+                          key={rl.value}
+                          y={rl.value}
+                          stroke={rl.color}
+                          strokeDasharray="3 3"
+                        />
+                      ))}
                       <RechartsTooltip
                         contentStyle={{
                           backgroundColor: "#FFFFFF",
@@ -695,6 +814,16 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                           color: "#0F172A",
                           fontSize: "11px",
                         }}
+                        formatter={(val, _name, item) => [
+                          `${val} (${(item?.payload as { cpcb_category?: string })?.cpcb_category || ""})`,
+                          "Predicted AQI",
+                        ]}
+                        labelFormatter={(label, items) =>
+                          String(
+                            (items?.[0]?.payload as { fullDate?: string })?.fullDate ||
+                              label
+                          )
+                        }
                       />
                       <Area
                         type="monotone"
@@ -702,10 +831,37 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                         name="Forecast AQI"
                         stroke="#059669"
                         strokeWidth={2}
+                        dot={{ r: 3.5, fill: "#059669", stroke: "#FFFFFF", strokeWidth: 1.5 }}
                         fill="url(#aqiGrad)"
                       />
                     </AreaChart>
                   </ResponsiveContainer>
+                </div>
+
+                {/* Compact 5-day date, AQI & severity strip */}
+                <div className="mt-2 grid grid-cols-5 gap-1">
+                  {forecastChartData.map((d) => {
+                    const meta = getCpcbMeta(d.predicted_aqi);
+                    return (
+                      <div
+                        key={d.fullDate}
+                        className="rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-center"
+                      >
+                        <div className="text-[10px] font-medium text-slate-500">
+                          {d.date}
+                        </div>
+                        <div
+                          className="text-xs font-bold"
+                          style={{ color: meta.textColor }}
+                        >
+                          {Math.round(d.predicted_aqi)}
+                        </div>
+                        <div className="truncate text-[9px] text-slate-500">
+                          {d.cpcb_category}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -716,8 +872,8 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                     12-Month Seasonal Pattern
                   </h3>
                   <span className="text-[10px] text-slate-500">
-                    {selectedLoc.coverage_mode === "monitored_hub"
-                      ? "Historical Hub Profile"
+                    {selectedLoc.is_historical_training_hub
+                      ? "Historical Hub Profile (2015–2020)"
                       : "IDW Regional Seasonal Estimate"}
                   </span>
                 </div>

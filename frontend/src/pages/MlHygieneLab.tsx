@@ -472,11 +472,18 @@ export const MlHygieneLab: React.FC = () => {
                     <span className="text-sm font-bold text-slate-900">
                       {m.name}
                     </span>
-                    {m.is_best && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                        <Award className="h-3 w-3" /> Best Model
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {m.is_best && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          <Award className="h-3 w-3" /> Best
+                        </span>
+                      )}
+                      {m.is_production && (
+                        <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white">
+                          Prod
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-y-1.5 text-xs">
                     <span className="text-slate-500">RMSE</span>
@@ -514,10 +521,18 @@ export const MlHygieneLab: React.FC = () => {
                 14 lag + weather features · zero same-day pollutant leakage
               </p>
               <div className="mt-2.5 grid grid-cols-2 gap-y-1 text-xs">
-                <span className="text-slate-600">RMSE</span>
+                <span className="text-slate-600">RMSE (Day+1)</span>
                 <span className="text-right font-mono font-semibold text-slate-900">
                   {models.forecaster.rmse}
                 </span>
+                {models.forecaster.persistence_baseline && (
+                  <>
+                    <span className="text-slate-600">Persistence RMSE</span>
+                    <span className="text-right font-mono text-slate-700">
+                      {models.forecaster.persistence_baseline.rmse}
+                    </span>
+                  </>
+                )}
                 <span className="text-slate-600">MAE</span>
                 <span className="text-right font-mono text-slate-700">
                   {models.forecaster.mae}
@@ -666,6 +681,101 @@ export const MlHygieneLab: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Horizon & Unseen-City Scientific Validation Strip */}
+          {(models.forecaster_horizon_eval || models.unseen_city_validation) && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {models.forecaster_horizon_eval && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Day 1–5 Recursive Horizon vs. Persistence Baseline
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {models.forecaster_horizon_eval.note}
+                  </p>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 text-slate-500">
+                        <tr>
+                          <th className="py-1.5">Horizon</th>
+                          <th className="py-1.5 text-right">Samples</th>
+                          <th className="py-1.5 text-right">XGB RMSE</th>
+                          <th className="py-1.5 text-right">Persist RMSE</th>
+                          <th className="py-1.5 text-right">Gain</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {models.forecaster_horizon_eval.horizons.map((h) => (
+                          <tr key={h.horizon_day}>
+                            <td className="py-1.5 font-semibold text-slate-800">
+                              Day +{h.horizon_day}
+                            </td>
+                            <td className="py-1.5 text-right font-mono text-slate-600">
+                              {h.samples}
+                            </td>
+                            <td className="py-1.5 text-right font-mono font-semibold text-slate-900">
+                              {h.forecaster.rmse}
+                            </td>
+                            <td className="py-1.5 text-right font-mono text-slate-600">
+                              {h.persistence.rmse}
+                            </td>
+                            <td
+                              className={`py-1.5 text-right font-mono font-semibold ${
+                                h.rmse_improvement_vs_persistence >= 0
+                                  ? "text-emerald-700"
+                                  : "text-amber-700"
+                              }`}
+                            >
+                              {h.rmse_improvement_vs_persistence >= 0 ? "+" : ""}
+                              {h.rmse_improvement_vs_persistence}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {models.unseen_city_validation && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Leave-One-City-Out (LOCO) Unseen-City Validation
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Zero-shot {models.unseen_city_validation.model} generalization across all{" "}
+                    {models.unseen_city_validation.city_count} CPCB cities
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                      <div className="text-slate-500">Pooled RMSE</div>
+                      <div className="mt-0.5 font-mono text-base font-bold text-slate-900">
+                        {models.unseen_city_validation.overall_pooled.rmse}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                      <div className="text-slate-500">Median City RMSE</div>
+                      <div className="mt-0.5 font-mono text-base font-bold text-emerald-700">
+                        {models.unseen_city_validation.median_city_rmse}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                      <div className="text-slate-500">Mean City R²</div>
+                      <div className="mt-0.5 font-mono text-base font-bold text-cyan-700">
+                        {models.unseen_city_validation.mean_city_r2}
+                      </div>
+                    </div>
+                  </div>
+                  {models.production_selection && (
+                    <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600">
+                      <strong className="text-slate-800">Production Selection:</strong>{" "}
+                      {models.production_selection.rationale}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

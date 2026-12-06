@@ -38,12 +38,17 @@ class HubSummary(BaseModel):
     lat: float
     lon: float
     is_default: bool = False
+    is_historical_hub: bool = True
     current_aqi: float
     cpcb_category: str
     color: str
     dominant_pollutant: str
     pollutants: PollutantsSnapshot
     weather: WeatherSnapshot
+    data_source: Literal["cams_atmospheric_estimate", "historical_fallback"]
+    is_live_atmospheric: bool
+    is_historical_station: bool = False
+    provenance_note: str
     updated_at: str
 
 
@@ -84,8 +89,15 @@ class CurrentLocationConditions(BaseModel):
 class LocationOverviewResponse(BaseModel):
     location: LocationMeta
     coverage_mode: Literal["monitored_hub", "rural_grid"]
+    is_historical_training_hub: bool
     nearest_cpcb_city: str
     distance_km: float
+    data_source: Literal["cams_atmospheric_estimate", "historical_fallback"]
+    is_live_atmospheric: bool
+    is_historical_station: bool = False
+    provenance_note: str
+    today_estimate_date: str
+    updated_at: str
     current: CurrentLocationConditions
     forecast_5d: list[ForecastDay]
     monthly_seasonal_profile: list[SeasonalMonthPoint]

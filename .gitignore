@@ -4,5 +4,6 @@ __pycache__/
 node_modules/
 frontend/dist/
 ml/data/processed/weather_cache/
+ml/artifacts_phase1_backup/
 .env
 *.log

@@ -36,17 +36,24 @@ export interface WeatherSnapshot {
   precip_mm: number;
 }
 
+export type DataSourceType = "cams_atmospheric_estimate" | "historical_fallback";
+
 export interface HubSummary {
   city: string;
   lat: number;
   lon: number;
   is_default: boolean;
+  is_historical_hub: boolean;
   current_aqi: number;
   cpcb_category: string;
   color: string;
   dominant_pollutant: string;
   pollutants: PollutantsSnapshot;
   weather: WeatherSnapshot;
+  data_source: DataSourceType;
+  is_live_atmospheric: boolean;
+  is_historical_station: boolean;
+  provenance_note: string;
   updated_at: string;
 }
 
@@ -75,8 +82,15 @@ export interface LocationOverviewResponse {
     lon: number;
   };
   coverage_mode: "monitored_hub" | "rural_grid";
+  is_historical_training_hub: boolean;
   nearest_cpcb_city: string;
   distance_km: number;
+  data_source: DataSourceType;
+  is_live_atmospheric: boolean;
+  is_historical_station: boolean;
+  provenance_note: string;
+  today_estimate_date: string;
+  updated_at: string;
   current: {
     aqi: number;
     cpcb_category: string;
@@ -133,6 +147,7 @@ export interface SimulatorPreset {
 
 export interface PresetsResponse {
   default_city: string;
+  historical_training_hub_count?: number;
   hubs: Array<{
     city: string;
     state?: string;
@@ -154,6 +169,7 @@ export interface HygieneSnapshot {
 }
 
 export interface HygieneResponse {
+  dataset_coverage?: string;
   columns: string[];
   raw: HygieneSnapshot;
   cleaned: HygieneSnapshot;
@@ -190,6 +206,7 @@ export interface ModelMetricCard {
   rmse: number;
   r2: number;
   is_best: boolean;
+  is_production?: boolean;
   scatter_points: Array<{
     actual: number;
     predicted: number;
@@ -212,6 +229,21 @@ export interface ModelMetricCard {
 
 export interface ModelsResponse {
   best_model: string;
+  production_model?: string;
+  production_selection?: {
+    benchmark_best: string;
+    production_model: string;
+    latency_comparison: Record<
+      string,
+      {
+        single_predict_ms: number;
+        batch_1000_predict_ms: number;
+        single_shap_ms: number;
+        artifact_size_mb: number;
+      }
+    >;
+    rationale: string;
+  };
   train_rows: number;
   test_rows: number;
   features: string[];
@@ -225,6 +257,38 @@ export interface ModelsResponse {
     mse: number;
     rmse: number;
     r2: number;
+    persistence_baseline?: {
+      mae: number;
+      mse: number;
+      rmse: number;
+      r2: number;
+    };
+  };
+  forecaster_horizon_eval?: {
+    note: string;
+    horizons: Array<{
+      horizon_day: number;
+      samples: number;
+      forecaster: { mae: number; mse: number; rmse: number; r2: number };
+      persistence: { mae: number; mse: number; rmse: number; r2: number };
+      rmse_improvement_vs_persistence: number;
+    }>;
+  };
+  unseen_city_validation?: {
+    model: string;
+    city_count: number;
+    overall_pooled: { mae: number; mse: number; rmse: number; r2: number };
+    mean_city_rmse: number;
+    median_city_rmse: number;
+    mean_city_r2: number;
+    per_city: Array<{
+      city: string;
+      rows: number;
+      mae: number;
+      mse: number;
+      rmse: number;
+      r2: number;
+    }>;
   };
 }
 

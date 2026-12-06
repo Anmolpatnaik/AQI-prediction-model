@@ -196,20 +196,27 @@ class MLService:
         self,
         past_7d_daily_df: pd.DataFrame,
         forecast_5d_weather_df: pd.DataFrame,
+        today_aqi: float | None = None,
     ) -> list[dict[str, Any]]:
-        """Estimate past 7 days AQI via estimator_lgbm, then forecast 5 days recursively via forecaster_xgb."""
+        """
+        Estimate completed past daily AQI values (< today) via estimator_lgbm, append
+        today's separately estimated AQI as the latest point, and forecast the next 5
+        calendar days (tomorrow..+4) recursively via forecaster_xgb.
+        """
         if past_7d_daily_df.empty:
-            history = [85.0] * 7
+            history = [float(today_aqi) if today_aqi is not None else 85.0] * 7
         else:
             past_df = past_7d_daily_df.sort_values("date").copy()
             dt = pd.to_datetime(past_df["date"])
             past_df["month"] = dt.dt.month.astype(int)
-            past_df["day_of_week"] = dt.dt.dayofweek.astype(int)
+            past_df["day_of_week"] = dt.dt.day_of_week.astype(int)
             past_df["is_weekend"] = (past_df["day_of_week"] >= 5).astype(int)
             past_df["season"] = past_df["month"].map(compute_season).astype(int)
             past_X = past_df[ESTIMATOR_FEATURES]
             past_aqi = np.clip(self.estimator.predict(past_X), 0.0, None)
             history = [float(x) for x in past_aqi]
+            if today_aqi is not None:
+                history.append(float(today_aqi))
 
         while len(history) < 7:
             history.insert(0, history[0])
@@ -218,10 +225,10 @@ class MLService:
         for _, row in forecast_5d_weather_df.sort_values("date").head(5).iterrows():
             dt = pd.Timestamp(row["date"])
             month = int(dt.month)
-            dow = int(dt.dayofweek)
+            dow = int(dt.day_of_week)
             season = compute_season(month)
 
-            window_7 = history[-7:]
+            window_7 = [x for x in history[-7:] if not math.isnan(x)]
             roll_mean = float(np.mean(window_7))
             roll_std = float(np.std(window_7, ddof=1)) if len(window_7) > 1 else 0.0
 

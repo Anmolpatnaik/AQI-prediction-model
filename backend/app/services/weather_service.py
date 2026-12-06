@@ -1,8 +1,9 @@
-"""Open-Meteo live Air Quality (CAMS), Weather, Geocoding, and TTL/LRU caching."""
+"""Open-Meteo live Air Quality (CAMS), Weather, India PIN/Geocoding, and TTL/LRU caching."""
 
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
@@ -14,6 +15,8 @@ import pandas as pd
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 WEATHER_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+INDIA_POST_PIN_URL = "https://api.postalpincode.in/pincode"
+NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 
 AQ_VARS = "pm2_5,pm10,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ozone"
 WEATHER_VARS = "temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure,precipitation"
@@ -21,6 +24,7 @@ WEATHER_VARS = "temperature_2m,relative_humidity_2m,wind_speed_10m,surface_press
 TTL_SECONDS = 30 * 60
 MAX_COORD_CACHE = 200
 IST = timezone(timedelta(hours=5, minutes=30))
+PIN_REGEX = re.compile(r"^\d{6}$")
 
 
 class TTLLRUCache:
@@ -84,13 +88,166 @@ def _extract_value_near_index(arr: list[Any] | None, idx: int, default: float) -
     return default
 
 
+def _normalize_state_name(name: str | None) -> str:
+    if not name:
+        return ""
+    s = name.strip().lower()
+    if "delhi" in s:
+        return "delhi"
+    if s in ("orissa", "odisha"):
+        return "odisha"
+    return s
+
+
 class WeatherService:
-    """Fetches batched hub feeds, single-coordinate 7d+5d feeds, and India geocoding."""
+    """Fetches batched hub feeds, single-coordinate 7d+5d feeds, and India PIN/place geocoding."""
 
     def __init__(self) -> None:
         self._hubs_cache: tuple[float, list[dict[str, Any]]] | None = None
         self._coord_cache = TTLLRUCache(maxsize=MAX_COORD_CACHE, ttl_seconds=TTL_SECONDS)
+        self._pin_cache = TTLLRUCache(maxsize=200, ttl_seconds=24 * 3600)
         self._lock = asyncio.Lock()
+
+    async def _geocode_place_india(
+        self, client: httpx.AsyncClient, name: str, count: int = 8
+    ) -> list[dict[str, Any]]:
+        resp = await client.get(
+            GEOCODING_URL,
+            params={
+                "name": name,
+                "countryCode": "IN",
+                "count": count,
+                "language": "en",
+                "format": "json",
+            },
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        out: list[dict[str, Any]] = []
+        for item in data.get("results", []):
+            lat = item.get("latitude")
+            lon = item.get("longitude")
+            if lat is None or lon is None:
+                continue
+            postcodes = item.get("postcodes") or []
+            out.append(
+                {
+                    "name": item.get("name", name),
+                    "district": item.get("admin2") or item.get("admin3"),
+                    "state": item.get("admin1"),
+                    "lat": float(lat),
+                    "lon": float(lon),
+                    "elevation": item.get("elevation"),
+                    "postcode": postcodes[0] if postcodes else None,
+                }
+            )
+        return out
+
+    async def _lookup_indian_pincode(self, pin: str) -> list[dict[str, Any]]:
+        """Validate 6-digit Indian PIN via India Post API and resolve coordinates."""
+        if pin[0] not in "12345678":
+            return []
+
+        cached = self._pin_cache.get(pin)
+        if cached is not None:
+            return cached
+
+        results: list[dict[str, Any]] = []
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            # 1. Validate postal record with India Post API
+            post_offices: list[dict[str, Any]] = []
+            try:
+                postal_resp = await client.get(f"{INDIA_POST_PIN_URL}/{pin}")
+                postal_resp.raise_for_status()
+                postal_json = postal_resp.json()
+                if (
+                    isinstance(postal_json, list)
+                    and postal_json
+                    and postal_json[0].get("Status") == "Success"
+                ):
+                    post_offices = postal_json[0].get("PostOffice") or []
+            except Exception:
+                post_offices = []
+
+            if post_offices:
+                po = post_offices[0]
+                po_name = str(po.get("Name") or "").strip()
+                block = str(po.get("Block") or "").strip()
+                district = str(po.get("District") or "").strip()
+                state = str(po.get("State") or "").strip()
+                norm_target_state = _normalize_state_name(state)
+
+                candidate_queries: list[str] = []
+                for cand in (block, district, po_name):
+                    if cand and cand.upper() != "NA" and cand not in candidate_queries:
+                        candidate_queries.append(cand)
+
+                # Resolve coordinates via Open-Meteo Geocoding filtered by state
+                for q_cand in candidate_queries:
+                    try:
+                        geo_items = await self._geocode_place_india(client, q_cand, count=8)
+                    except Exception:
+                        geo_items = []
+                    state_matched = [
+                        g
+                        for g in geo_items
+                        if _normalize_state_name(g.get("state")) == norm_target_state
+                    ]
+                    chosen = state_matched[0] if state_matched else (geo_items[0] if geo_items else None)
+                    if chosen:
+                        display_name = (
+                            block if block and block.upper() != "NA" else (district or chosen["name"])
+                        )
+                        results.append(
+                            {
+                                "name": display_name,
+                                "district": district or chosen.get("district"),
+                                "state": state or chosen.get("state"),
+                                "lat": chosen["lat"],
+                                "lon": chosen["lon"],
+                                "elevation": chosen.get("elevation"),
+                                "postcode": pin,
+                            }
+                        )
+                        break
+
+                # Fallback to Nominatim postal lookup if Open-Meteo missed the block/district
+                if not results:
+                    try:
+                        nom_resp = await client.get(
+                            NOMINATIM_SEARCH_URL,
+                            params={
+                                "postalcode": pin,
+                                "country": "India",
+                                "format": "json",
+                                "limit": 3,
+                            },
+                            headers={"User-Agent": "AirPulseIndia/1.0"},
+                        )
+                        nom_resp.raise_for_status()
+                        nom_items = nom_resp.json()
+                        if isinstance(nom_items, list) and nom_items:
+                            top = nom_items[0]
+                            lat_val = _safe_float(top.get("lat"), 0.0)
+                            lon_val = _safe_float(top.get("lon"), 0.0)
+                            if 5.0 <= lat_val <= 38.5 and 67.0 <= lon_val <= 98.0:
+                                results.append(
+                                    {
+                                        "name": block if block and block.upper() != "NA" else district,
+                                        "district": district or None,
+                                        "state": state or None,
+                                        "lat": lat_val,
+                                        "lon": lon_val,
+                                        "elevation": None,
+                                        "postcode": pin,
+                                    }
+                                )
+                    except Exception:
+                        pass
+
+        if results:
+            self._pin_cache.set(pin, results)
+        return results
 
     async def search_locations(
         self, query: str, hubs: list[dict[str, Any]]
@@ -99,53 +256,18 @@ class WeatherService:
         if not q:
             return []
 
+        if PIN_REGEX.fullmatch(q):
+            return await self._lookup_indian_pincode(q)
+
         results: list[dict[str, Any]] = []
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.get(
-                    GEOCODING_URL,
-                    params={
-                        "name": q,
-                        "countryCode": "IN",
-                        "count": 8,
-                        "language": "en",
-                        "format": "json",
-                    },
-                )
-                resp.raise_for_status()
-                data = resp.json()
-                for item in data.get("results", []):
-                    postcodes = item.get("postcodes") or []
-                    results.append(
-                        {
-                            "name": item.get("name", q),
-                            "district": item.get("admin2") or item.get("admin3"),
-                            "state": item.get("admin1"),
-                            "lat": float(item["latitude"]),
-                            "lon": float(item["longitude"]),
-                            "elevation": item.get("elevation"),
-                            "postcode": postcodes[0] if postcodes else None,
-                        }
-                    )
+                results = await self._geocode_place_india(client, q, count=8)
         except Exception:
             results = []
 
-        # Supplement with local hub matches or PIN code fallback for Bhubaneswar (751xxx)
         q_lower = q.lower()
         existing_names = {(r["name"].lower(), round(r["lat"], 2)) for r in results}
-        if q.startswith("751") and not any("bhubaneswar" in r["name"].lower() for r in results):
-            results.insert(
-                0,
-                {
-                    "name": "Bhubaneswar",
-                    "district": "Khordha",
-                    "state": "Odisha",
-                    "lat": 20.2961,
-                    "lon": 85.8245,
-                    "elevation": 45.0,
-                    "postcode": q if len(q) == 6 else "751001",
-                },
-            )
         for hub in hubs:
             city = str(hub["city"])
             if q_lower in city.lower() and (city.lower(), round(float(hub["lat"]), 2)) not in existing_names:
@@ -167,7 +289,8 @@ class WeatherService:
     def _fallback_hub_observation(
         self, hub: dict[str, Any], seasonal_profiles: dict[str, list[dict]]
     ) -> dict[str, Any]:
-        month = datetime.now(IST).month
+        now_ist = datetime.now(IST)
+        month = now_ist.month
         profile = seasonal_profiles.get(hub["city"], [])
         base_aqi = float(profile[month - 1]["avg_aqi"]) if len(profile) == 12 else 95.0
         pm25 = round(max(12.0, base_aqi * 0.45), 1)
@@ -177,6 +300,7 @@ class WeatherService:
             "lat": float(hub["lat"]),
             "lon": float(hub["lon"]),
             "is_default": bool(hub.get("is_default", False)),
+            "is_historical_hub": bool(hub.get("is_historical_hub", True)),
             "pollutants": {
                 "pm25": pm25,
                 "pm10": pm10,
@@ -193,8 +317,14 @@ class WeatherService:
                 "precip_mm": 0.0,
             },
             "month": month,
-            "day_of_week": datetime.now(IST).weekday(),
-            "updated_at": datetime.now(IST).isoformat(),
+            "day_of_week": now_ist.weekday(),
+            "data_source": "historical_fallback",
+            "is_live_atmospheric": False,
+            "provenance_note": (
+                "Fallback synthetic profile derived from historical seasonal baseline "
+                "(live Open-Meteo CAMS feed temporarily unavailable)."
+            ),
+            "updated_at": now_ist.isoformat(),
         }
 
     async def get_batched_hub_observations(
@@ -268,6 +398,7 @@ class WeatherService:
                             "lat": float(hub["lat"]),
                             "lon": float(hub["lon"]),
                             "is_default": bool(hub.get("is_default", False)),
+                            "is_historical_hub": bool(hub.get("is_historical_hub", True)),
                             "pollutants": {
                                 "pm25": round(_extract_value_near_index(aq_h.get("pm2_5"), aq_idx, 35.0), 1),
                                 "pm10": round(_extract_value_near_index(aq_h.get("pm10"), aq_idx, 68.0), 1),
@@ -285,6 +416,12 @@ class WeatherService:
                             },
                             "month": now_ist.month,
                             "day_of_week": now_ist.weekday(),
+                            "data_source": "cams_atmospheric_estimate",
+                            "is_live_atmospheric": True,
+                            "provenance_note": (
+                                "Modelled AQI derived from live Copernicus CAMS global atmospheric "
+                                "reanalysis/forecast & Open-Meteo weather (not a physical CPCB sensor)."
+                            ),
                             "updated_at": now_ist.isoformat(),
                         }
                     )
@@ -332,7 +469,7 @@ class WeatherService:
                         "longitude": lon,
                         "hourly": WEATHER_VARS,
                         "past_days": 7,
-                        "forecast_days": 5,
+                        "forecast_days": 6,
                         "timezone": "Asia/Kolkata",
                     },
                 )
@@ -395,16 +532,19 @@ class WeatherService:
                 }
             )
 
+            # Strictly completed historical calendar days (< today_str in Asia/Kolkata)
+            # Exclude today's incomplete/future hourly points from completed history
             past_7d_daily_df = (
                 aq_daily.merge(wx_daily, on="date", how="inner")
-                .query("date <= @today_str")
+                .query("date < @today_str")
                 .sort_values("date")
                 .tail(7)
                 .ffill()
                 .bfill()
             )
+            # Next 5 calendar days strictly starting tomorrow (> today_str)
             forecast_5d_weather_df = (
-                wx_daily[wx_daily["date"] >= today_str]
+                wx_daily[wx_daily["date"] > today_str]
                 .sort_values("date")
                 .head(5)
                 .ffill()
@@ -418,14 +558,22 @@ class WeatherService:
                 "current_weather": current_weather,
                 "month": now_ist.month,
                 "day_of_week": now_ist.weekday(),
+                "today_date": today_str,
+                "updated_at": now_ist.isoformat(),
+                "data_source": "cams_atmospheric_estimate",
+                "is_live_atmospheric": True,
+                "provenance_note": (
+                    "Live hourly estimate from Copernicus CAMS global atmospheric grid & Open-Meteo "
+                    "weather (Asia/Kolkata), evaluated via city-agnostic LightGBM; not a physical CPCB sensor."
+                ),
                 "past_7d_daily_df": past_7d_daily_df,
                 "forecast_5d_weather_df": forecast_5d_weather_df,
             }
             self._coord_cache.set(cache_key, result)
             return result
         except Exception:
-            # Offline graceful fallback
-            past_dates = [(now_ist - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(6, -1, -1)]
+            # Offline graceful fallback — strictly < today_str for past, > today_str for future
+            past_dates = [(now_ist - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7, 0, -1)]
             future_dates = [(now_ist + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(1, 6)]
             pm25 = round(max(12.0, fallback_aqi * 0.45), 1)
             pm10 = round(max(25.0, fallback_aqi * 0.85), 1)
@@ -479,6 +627,14 @@ class WeatherService:
                 },
                 "month": now_ist.month,
                 "day_of_week": now_ist.weekday(),
+                "today_date": today_str,
+                "updated_at": now_ist.isoformat(),
+                "data_source": "historical_fallback",
+                "is_live_atmospheric": False,
+                "provenance_note": (
+                    "Offline synthetic fallback derived from historical seasonal baseline because "
+                    "Open-Meteo CAMS/Weather API was unreachable."
+                ),
                 "past_7d_daily_df": past_df,
                 "forecast_5d_weather_df": future_df,
             }
