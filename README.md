@@ -28,6 +28,7 @@ Full-stack Air Quality Intelligence, What-If Policy Simulator, and ML Diagnostic
 
 ## Leakage-Free Evaluation Summary (Phase 2)
 
+- **Model Selection Disclosure:** The four model families (`Linear Regression`, `Random Forest`, `XGBoost`, `LightGBM`) were compared using the 20% chronological held-out test split; future hyperparameter tuning and model family selection should use an inner chronological validation split within the training set so the final test set remains strictly single-use.
 - **4-Model Estimator Arena (4,979 chronological test rows):**
   - `LightGBM` (`estimator_lgbm.joblib`, Best & Production): RMSE `29.465`, MAE `17.259`, R² `0.9242` (`2.57 ms` single predict, `4.83 ms` SHAP, `0.91 MB`)
   - `Random Forest`: RMSE `30.652`, MAE `17.470`, R² `0.9179` (`55.72 ms` single predict, `374.55 ms` SHAP, `129.33 MB`)

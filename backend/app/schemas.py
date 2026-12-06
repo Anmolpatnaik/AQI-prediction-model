@@ -89,6 +89,7 @@ class CurrentLocationConditions(BaseModel):
 class LocationOverviewResponse(BaseModel):
     location: LocationMeta
     coverage_mode: Literal["monitored_hub", "rural_grid"]
+    coverage_label: str
     is_historical_training_hub: bool
     nearest_cpcb_city: str
     distance_km: float
@@ -97,6 +98,8 @@ class LocationOverviewResponse(BaseModel):
     is_historical_station: bool = False
     provenance_note: str
     today_estimate_date: str
+    today_daily_estimate_aqi: float
+    lag_seed_provenance: str
     updated_at: str
     current: CurrentLocationConditions
     forecast_5d: list[ForecastDay]

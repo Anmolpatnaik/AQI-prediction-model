@@ -532,17 +532,22 @@ class WeatherService:
                 }
             )
 
-            # Strictly completed historical calendar days (< today_str in Asia/Kolkata)
-            # Exclude today's incomplete/future hourly points from completed history
+            merged_daily = aq_daily.merge(wx_daily, on="date", how="inner").sort_values("date")
+
+            # 1. Strictly completed historical calendar days (< today_str in Asia/Kolkata)
             past_7d_daily_df = (
-                aq_daily.merge(wx_daily, on="date", how="inner")
-                .query("date < @today_str")
-                .sort_values("date")
+                merged_daily[merged_daily["date"] < today_str]
                 .tail(7)
                 .ffill()
                 .bfill()
             )
-            # Next 5 calendar days strictly starting tomorrow (> today_str)
+            # 2. Full-day modeled estimate for today (== today_str) using elapsed CAMS hours
+            #    plus remaining forecast hours available at the current prediction timestamp.
+            today_daily_df = merged_daily[merged_daily["date"] == today_str].copy()
+            if not today_daily_df.empty:
+                today_daily_df = today_daily_df.ffill().bfill()
+
+            # 3. Next 5 calendar days strictly starting tomorrow (> today_str)
             forecast_5d_weather_df = (
                 wx_daily[wx_daily["date"] > today_str]
                 .sort_values("date")
@@ -563,16 +568,18 @@ class WeatherService:
                 "data_source": "cams_atmospheric_estimate",
                 "is_live_atmospheric": True,
                 "provenance_note": (
-                    "Live hourly estimate from Copernicus CAMS global atmospheric grid & Open-Meteo "
-                    "weather (Asia/Kolkata), evaluated via city-agnostic LightGBM; not a physical CPCB sensor."
+                    "Current-hour AQI uses the latest CAMS/Weather hour; completed daily lags (< today) "
+                    "use CAMS past daily means; today's full-day lag seed uses CAMS/Weather 24h forecast "
+                    "available at prediction time (not a physical CPCB station)."
                 ),
                 "past_7d_daily_df": past_7d_daily_df,
+                "today_daily_df": today_daily_df,
                 "forecast_5d_weather_df": forecast_5d_weather_df,
             }
             self._coord_cache.set(cache_key, result)
             return result
         except Exception:
-            # Offline graceful fallback — strictly < today_str for past, > today_str for future
+            # Offline graceful fallback — strictly < today_str for past, == today_str for today, > today_str for future
             past_dates = [(now_ist - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7, 0, -1)]
             future_dates = [(now_ist + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(1, 6)]
             pm25 = round(max(12.0, fallback_aqi * 0.45), 1)
@@ -594,6 +601,24 @@ class WeatherService:
                         "precip_mm": 0.0,
                     }
                     for d in past_dates
+                ]
+            )
+            today_df = pd.DataFrame(
+                [
+                    {
+                        "date": today_str,
+                        "PM2.5": pm25,
+                        "PM10": pm10,
+                        "NO2": 24.0,
+                        "SO2": 10.0,
+                        "CO": 0.75,
+                        "O3": 35.0,
+                        "temp_c": 29.5,
+                        "humidity_pct": 68.0,
+                        "wind_speed_kmh": 11.0,
+                        "pressure_hpa": 1009.0,
+                        "precip_mm": 0.0,
+                    }
                 ]
             )
             future_df = pd.DataFrame(
@@ -636,5 +661,6 @@ class WeatherService:
                     "Open-Meteo CAMS/Weather API was unreachable."
                 ),
                 "past_7d_daily_df": past_df,
+                "today_daily_df": today_df,
                 "forecast_5d_weather_df": future_df,
             }

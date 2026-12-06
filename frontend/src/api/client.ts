@@ -82,6 +82,7 @@ export interface LocationOverviewResponse {
     lon: number;
   };
   coverage_mode: "monitored_hub" | "rural_grid";
+  coverage_label: string;
   is_historical_training_hub: boolean;
   nearest_cpcb_city: string;
   distance_km: number;
@@ -90,6 +91,8 @@ export interface LocationOverviewResponse {
   is_historical_station: boolean;
   provenance_note: string;
   today_estimate_date: string;
+  today_daily_estimate_aqi: number;
+  lag_seed_provenance: string;
   updated_at: string;
   current: {
     aqi: number;

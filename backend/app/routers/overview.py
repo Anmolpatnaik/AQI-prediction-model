@@ -95,15 +95,30 @@ async def get_location_overview(
     band = classify_cpcb_aqi(current_aqi)
     dom = compute_dominant_pollutant(feed["current_pollutants"])
 
-    forecast_5d = ml_service.build_5day_forecast(
+    today_daily_aqi, forecast_5d = ml_service.build_5day_forecast(
         feed["past_7d_daily_df"],
+        feed["today_daily_df"],
         feed["forecast_5d_weather_df"],
-        today_aqi=current_aqi,
+        fallback_today_aqi=current_aqi,
+    )
+
+    coverage_label = (
+        f"Historical Training Hub · {nearest_city}"
+        if is_historical_training_hub
+        else f"Atmospheric Grid Estimate — Unseen Training Location ({distance_km} km from {nearest_city})"
+    )
+    lag_seed_provenance = (
+        f"Tomorrow's aqi_lag_1 uses today's forecast-assisted 24h CAMS/Weather daily estimate "
+        f"({today_daily_aqi} AQI); prior lags use completed daily averages (< {feed['today_date']})."
+        if feed["is_live_atmospheric"]
+        else f"Offline historical fallback daily baseline ({today_daily_aqi} AQI) used for daily lags."
     )
 
     resolved_name = (name or "").strip()
     if not resolved_name:
-        if distance_km <= 10.0:
+        if distance_km <= 10.0 and is_historical_training_hub:
+            resolved_name = nearest_city
+        elif distance_km <= 10.0:
             resolved_name = nearest_city
         else:
             resolved_name = f"Locality ({lat:.2f}°N, {lon:.2f}°E)"
@@ -117,6 +132,7 @@ async def get_location_overview(
             "lon": round(lon, 4),
         },
         coverage_mode=coverage_mode,
+        coverage_label=coverage_label,
         is_historical_training_hub=is_historical_training_hub,
         nearest_cpcb_city=nearest_city,
         distance_km=distance_km,
@@ -125,6 +141,8 @@ async def get_location_overview(
         is_historical_station=False,
         provenance_note=feed["provenance_note"],
         today_estimate_date=feed["today_date"],
+        today_daily_estimate_aqi=today_daily_aqi,
+        lag_seed_provenance=lag_seed_provenance,
         updated_at=feed["updated_at"],
         current={
             "aqi": current_aqi,

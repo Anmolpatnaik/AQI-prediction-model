@@ -606,15 +606,15 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-medium text-cyan-700">
-                        Unmonitored / Rural Grid · {selectedLoc.distance_km} km from{" "}
-                        {selectedLoc.nearest_cpcb_city}
+                        Atmospheric Grid Estimate — Unseen Training Location ({selectedLoc.distance_km} km from{" "}
+                        {selectedLoc.nearest_cpcb_city})
                         <Info className="h-3 w-3 opacity-80" />
                       </span>
                     )}
                     <div className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-72 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600 shadow-lg group-hover:block">
                       {selectedLoc.is_historical_training_hub
-                        ? "City included in the 2015–Jul 2020 Kaggle CPCB training dataset. Live AQI is still modeled from CAMS atmospheric grids + LightGBM (not a physical station feed)."
-                        : "Location was NOT part of the 2015–Jul 2020 CPCB training dataset. Zero-shot predictions use coarse ~40 km CAMS atmospheric grids + IDW regional seasonal baselines from the 3 nearest training hubs."}
+                        ? "City included in the 2015–Jul 2020 Kaggle CPCB training dataset. Current AQI is still modeled from CAMS atmospheric grids + LightGBM (not a physical station feed)."
+                        : "Location was not part of the 26-city 2015–Jul 2020 Kaggle training dataset (absence from the training dataset does not prove absence of physical monitoring stations). Predictions use CAMS atmospheric grids + 3-nearest-training-hub IDW seasonal baselines."}
                     </div>
                   </div>
 
@@ -644,9 +644,11 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
 
                 {!selectedLoc.is_historical_training_hub && (
                   <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
-                    <strong>Coverage note:</strong> Unseen/rural coordinate —
-                    seasonal curve uses 3-nearest-hub IDW interpolation; CAMS
-                    grid resolution (~40 km) may smooth local roadside spikes.
+                    <strong>Coverage note:</strong> Unseen training location —
+                    absence from the 2015–Jul 2020 training set does not prove
+                    absence of physical monitors. Seasonal curve uses
+                    3-nearest-training-hub IDW interpolation; CAMS (~40 km grid)
+                    may smooth local roadside peaks.
                   </div>
                 )}
               </div>
@@ -662,7 +664,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-xs font-medium uppercase tracking-wider text-slate-600">
-                      Today ({selectedLoc.today_estimate_date}) Est. AQI
+                      Current-Hour Est. AQI ({selectedLoc.today_estimate_date})
                     </div>
                     <div
                       className="mt-1 text-4xl font-extrabold tracking-tight"
@@ -758,14 +760,22 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
 
               {/* 5-Day ML Forecast Chart (Tomorrow..+5, tight honest Y-domain) */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-1 flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-slate-800">
                     Next 5-Day Forecast (Tomorrow → +5d)
                   </h3>
                   <span className="text-[10px] text-slate-500">
-                    Recursive XGBoost · IST
+                    Daily Recursive XGBoost · IST
                   </span>
                 </div>
+                <p className="mb-2 text-[10px] leading-snug text-slate-500">
+                  Today 24h forecast-assisted daily seed:{" "}
+                  <strong className="text-slate-700">
+                    {Math.round(selectedLoc.today_daily_estimate_aqi)}
+                  </strong>{" "}
+                  AQI · Prior lags from completed CAMS daily averages (&lt;{" "}
+                  {selectedLoc.today_estimate_date}).
+                </p>
                 <div className="h-36 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart

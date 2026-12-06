@@ -192,32 +192,45 @@ class MLService:
             "shap_contributions": contributions,
         }
 
+    def _estimate_daily_aqi_series(self, daily_df: pd.DataFrame) -> list[float]:
+        if daily_df.empty:
+            return []
+        df = daily_df.sort_values("date").copy()
+        dt = pd.to_datetime(df["date"])
+        df["month"] = dt.dt.month.astype(int)
+        df["day_of_week"] = dt.dt.day_of_week.astype(int)
+        df["is_weekend"] = (df["day_of_week"] >= 5).astype(int)
+        df["season"] = df["month"].map(compute_season).astype(int)
+        preds = np.clip(self.estimator.predict(df[ESTIMATOR_FEATURES]), 0.0, None)
+        return [float(x) for x in preds]
+
     def build_5day_forecast(
         self,
         past_7d_daily_df: pd.DataFrame,
+        today_daily_df: pd.DataFrame,
         forecast_5d_weather_df: pd.DataFrame,
-        today_aqi: float | None = None,
-    ) -> list[dict[str, Any]]:
+        fallback_today_aqi: float | None = None,
+    ) -> tuple[float, list[dict[str, Any]]]:
         """
-        Estimate completed past daily AQI values (< today) via estimator_lgbm, append
-        today's separately estimated AQI as the latest point, and forecast the next 5
-        calendar days (tomorrow..+4) recursively via forecaster_xgb.
+        Maintain strict 24h daily granularity across all lag & rolling features:
+        - Completed past days (< today): estimated from CAMS past daily means.
+        - Today (== today): full-day 24h modeled estimate from CAMS/Weather forecast run
+          available at the current prediction timestamp (never mixed with single-hour AQI).
+        - Next 5 calendar days (> today): predicted recursively via forecaster_xgb.
         """
-        if past_7d_daily_df.empty:
-            history = [float(today_aqi) if today_aqi is not None else 85.0] * 7
-        else:
-            past_df = past_7d_daily_df.sort_values("date").copy()
-            dt = pd.to_datetime(past_df["date"])
-            past_df["month"] = dt.dt.month.astype(int)
-            past_df["day_of_week"] = dt.dt.day_of_week.astype(int)
-            past_df["is_weekend"] = (past_df["day_of_week"] >= 5).astype(int)
-            past_df["season"] = past_df["month"].map(compute_season).astype(int)
-            past_X = past_df[ESTIMATOR_FEATURES]
-            past_aqi = np.clip(self.estimator.predict(past_X), 0.0, None)
-            history = [float(x) for x in past_aqi]
-            if today_aqi is not None:
-                history.append(float(today_aqi))
+        completed_history = self._estimate_daily_aqi_series(past_7d_daily_df)
+        today_daily_list = self._estimate_daily_aqi_series(today_daily_df)
 
+        if today_daily_list:
+            today_daily_aqi = round(today_daily_list[-1], 1)
+        elif fallback_today_aqi is not None:
+            today_daily_aqi = round(float(fallback_today_aqi), 1)
+        elif completed_history:
+            today_daily_aqi = round(completed_history[-1], 1)
+        else:
+            today_daily_aqi = 85.0
+
+        history = completed_history + [float(today_daily_aqi)]
         while len(history) < 7:
             history.insert(0, history[0])
 
@@ -266,7 +279,7 @@ class MLService:
                 }
             )
 
-        return forecast_items
+        return today_daily_aqi, forecast_items
 
     def batch_predict_csv(self, df: pd.DataFrame) -> dict[str, Any]:
         missing_cols = [col for col in ESTIMATOR_FEATURES if col not in df.columns]

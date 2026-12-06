@@ -90,8 +90,8 @@ airpulse-india/
 4. **Calendar & Lag Features:**
    - Estimator (15 features, no City): `PM2.5`, `PM10`, `NO2`, `SO2`, `CO`, `O3`, `temp_c`, `humidity_pct`, `wind_speed_kmh`, `pressure_hpa`, `precip_mm`, `month`, `day_of_week`, `is_weekend`, `season`.
    - Forecaster (14 features, no City, zero same-day pollutants): exact calendar-day lags `aqi_lag_1`, `aqi_lag_2`, `aqi_lag_3`, `aqi_lag_7`, rolling `aqi_roll_7_mean`, `aqi_roll_7_std` computed on `freq="D"` grids via `shift(1..7)`, plus weather & calendar features.
-5. **Validation Benchmarks:**
-   - 4-Model Estimator Arena + latency/SHAP benchmark (`Random Forest` vs `LightGBM`).
+5. **Validation Benchmarks & Model Selection Caveat:**
+   - 4-Model Estimator Arena + latency/SHAP benchmark (`Random Forest` vs `LightGBM`). Note: The four model families were compared directly on the 20% held-out chronological test set; future model selection/tuning should use an inner chronological validation split inside `X_train` to keep the final test set strictly single-use.
    - Persistence baseline (`tomorrow = aqi_lag_1`) and independent **Day 1–5 recursive horizon evaluation** (noting offline use of historical observed ERA5 weather as forecast proxy).
    - 26-city **Leave-One-City-Out (LOCO)** unseen-city validation.
 
@@ -99,13 +99,13 @@ airpulse-india/
 
 ## 4. FastAPI Backend Specification (`/backend`)
 
-- **`ml_service.py`:** Preloads `estimator_lgbm.joblib`, `forecaster_xgb.joblib`, `shap.TreeExplainer`, and JSON artifacts in `lifespan`. `build_5day_forecast()` estimates completed past days (`< today`), appends `today_aqi`, and recursively forecasts the next 5 calendar days (`today + 1` to `today + 5`).
+- **`ml_service.py`:** Preloads `estimator_lgbm.joblib`, `forecaster_xgb.joblib`, `shap.TreeExplainer`, and JSON artifacts in `lifespan`. `build_5day_forecast()` separates the instantaneous current-hour estimate (`current.aqi`) from the 24-hour daily lag sequence: completed past days (`< today_str`) use CAMS past daily means, today (`== today_str`) uses a forecast-assisted 24-hour full-day modeled estimate (`today_daily_estimate_aqi`, available at prediction time), and the next 5 calendar days (`today + 1` to `today + 5`) are forecast recursively.
 - **`weather_service.py`:**
   - Batched Open-Meteo CAMS + Weather feed (`30`-min TTL cache) with `historical_fallback` provenance flag on outage.
-  - Single-coord `past_days=7` + `forecast_days=6` fetch (`30`-min / `200`-entry LRU cache) filtering `date < today_str` for completed history and `date > today_str` for the next 5 forecast days (`Asia/Kolkata`).
+  - Single-coord `past_days=7` + `forecast_days=6` fetch (`30`-min / `200`-entry LRU cache) filtering `date < today_str` for completed history, `date == today_str` for today's forecast-assisted 24h daily mean, and `date > today_str` for the next 5 forecast days (`Asia/Kolkata`).
   - Converts Open-Meteo `carbon_monoxide` from `µg/m³` to `mg/m³` (`/ 1000.0`).
   - Universal India search: Open-Meteo Geocoding (`countryCode=IN`) + India Post API (`api.postalpincode.in/pincode/{pin}`) + Nominatim fallback for 6-digit Indian PIN codes.
-- **`spatial_service.py`:** Haversine distance against hubs; `is_historical_training_hub` is `true` only when `coverage_mode == "monitored_hub"` and the hub is one of the 26 historical Kaggle cities (false for Bhubaneswar and rural pins).
+- **`spatial_service.py`:** Haversine distance computed strictly against the 26 historical CPCB training hubs (`is_historical_hub: true`); locations `> 25 km` from any historical training hub (including Bhubaneswar, `96.4 km` from Talcher) receive `"Atmospheric Grid Estimate — Unseen Training Location"` (`is_historical_training_hub: false`) with 3-nearest-training-hub IDW seasonal baselines. Absence from the historical training dataset does not prove absence of physical monitoring stations.
 
 ---
 
