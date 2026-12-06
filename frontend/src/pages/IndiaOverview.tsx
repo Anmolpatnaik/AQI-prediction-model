@@ -3,8 +3,10 @@ import {
   AlertTriangle,
   ArrowRight,
   Clock,
+  CloudRain,
   Compass,
   Droplets,
+  Gauge,
   Info,
   LocateFixed,
   MapPin,
@@ -40,6 +42,8 @@ import {
   type SimulatePayload,
 } from "../api/client";
 import { AqiBadge, getCpcbMeta } from "../components/AqiBadge";
+import { CpcbLegend } from "../components/CpcbLegend";
+import { SectionCard } from "../components/ui/SectionCard";
 
 const BHUBANESWAR = {
   lat: 20.2961,
@@ -154,37 +158,46 @@ const MapController: React.FC<MapControllerProps> = ({ target, onMapClick }) => 
   return null;
 };
 
-const DrawerSkeleton: React.FC = () => (
-  <div className="animate-pulse space-y-3.5" aria-busy="true" aria-label="Loading location AQI data">
+const SummarySkeleton: React.FC = () => (
+  <div className="animate-pulse space-y-4" aria-busy="true" aria-label="Loading location AQI data">
     <div className="flex flex-wrap gap-2">
-      <div className="h-6 w-52 rounded-full bg-slate-200" />
+      <div className="h-6 w-56 rounded-full bg-slate-200" />
       <div className="h-6 w-36 rounded-full bg-slate-100" />
     </div>
-    <div className="h-4 w-48 rounded bg-slate-100" />
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+    <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
       <div className="flex items-center justify-between">
-        <div className="space-y-2">
-          <div className="h-3 w-32 rounded bg-slate-200" />
-          <div className="h-9 w-20 rounded bg-slate-200" />
+        <div className="space-y-2.5">
+          <div className="h-3 w-36 rounded bg-slate-200" />
+          <div className="h-12 w-24 rounded bg-slate-200" />
         </div>
         <div className="space-y-2 text-right">
-          <div className="ml-auto h-6 w-24 rounded-full bg-slate-200" />
-          <div className="ml-auto h-3 w-20 rounded bg-slate-200" />
+          <div className="ml-auto h-7 w-28 rounded-full bg-slate-200" />
+          <div className="ml-auto h-3 w-24 rounded bg-slate-200" />
         </div>
       </div>
-      <div className="mt-3 h-3 w-full rounded bg-slate-200" />
+      <div className="mt-4 h-3.5 w-full rounded bg-slate-200" />
     </div>
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
       {Array.from({ length: 6 }).map((_, idx) => (
-        <div key={idx} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-          <div className="h-2.5 w-10 rounded bg-slate-200" />
-          <div className="mt-2 h-4 w-14 rounded bg-slate-200" />
+        <div key={idx} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+          <div className="h-2.5 w-12 rounded bg-slate-200" />
+          <div className="mt-2 h-5 w-16 rounded bg-slate-200" />
         </div>
       ))}
     </div>
-    <div className="h-9 rounded-xl border border-slate-200 bg-slate-50" />
-    <div className="h-44 rounded-xl border border-slate-200 bg-slate-50" />
-    <div className="h-28 rounded-xl border border-slate-200 bg-slate-50" />
+    <div className="h-11 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]" />
+    <div className="h-11 rounded-xl bg-slate-200" />
+  </div>
+);
+
+const ChartSkeleton: React.FC = () => (
+  <div className="animate-pulse space-y-3" aria-busy="true">
+    <div className="h-52 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]" />
+    <div className="grid grid-cols-5 gap-2">
+      {Array.from({ length: 5 }).map((_, idx) => (
+        <div key={idx} className="h-14 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]" />
+      ))}
+    </div>
   </div>
 );
 
@@ -285,7 +298,6 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
         (params.name || "").trim() ||
         `Pin (${params.lat.toFixed(2)}°N, ${params.lon.toFixed(2)}°E)`;
 
-      // Immediately reflect selected location & clear stale data before fetch completes
       setPendingMeta({
         name: immediateName,
         district: params.district,
@@ -347,7 +359,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
     []
   );
 
-  // Initial load: hubs + Bhubaneswar default (no initial flyTo zoom bounce)
+  // Initial load: hubs + Bhubaneswar default (no initial flyTo bounce)
   useEffect(() => {
     let active = true;
     apiClient
@@ -546,7 +558,6 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
     [selectedLoc]
   );
 
-  // Tight, truthful Y-axis domain around actual forecast range (no value manipulation)
   const forecastDomain = useMemo<[number, number]>(() => {
     if (forecastChartData.length === 0) return [0, 300];
     const vals = forecastChartData.map((d) => d.predicted_aqi);
@@ -572,15 +583,16 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
   const headerLocation = selectedLoc ? selectedLoc.location : pendingMeta;
 
   return (
-    <div className="space-y-4">
-      {/* Top Control Bar — z-[1100] sits cleanly above Leaflet panes (max z-1000) */}
-      <div className="relative z-[1100] flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
+    <div className="space-y-5">
+      {/* Top Location Search & Quick Actions Bar — z-[1100] above Leaflet panes */}
+      <div className="relative z-[1100] flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center">
         <div ref={searchBoxRef} className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
           <input
             type="text"
             value={query}
             role="combobox"
+            aria-label="Search Indian city, district, village, or 6-digit PIN code"
             aria-expanded={dropdownOpen && searchResults.length > 0}
             aria-controls="india-location-listbox"
             aria-activedescendant={
@@ -591,11 +603,11 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
             }}
             onKeyDown={handleSearchKeyDown}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search any Indian city, district, village, or 6-digit PIN code (e.g., Bhubaneswar, Jajpur, 751001, 110001)..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-24 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none"
+            placeholder="Search any Indian city, district, village, or 6-digit PIN code (e.g., Bhubaneswar, Baripada, 757001, 110001)..."
+            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2.5 pl-10 pr-24 text-sm text-[#0F172A] placeholder-[#64748B]/70 transition-colors focus:border-[#0D9488] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D9488]/15"
           />
           {searching && (
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
+            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-[#0D9488]">
               Searching...
             </span>
           )}
@@ -603,7 +615,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
             <div
               id="india-location-listbox"
               role="listbox"
-              className="absolute left-0 right-0 top-full z-[1150] mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"
+              className="absolute left-0 right-0 top-full z-[1150] mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-xl"
             >
               {searchResults.map((item, idx) => {
                 const isActive = idx === highlightedIdx;
@@ -626,19 +638,19 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                     aria-selected={isActive}
                     onMouseEnter={() => setHighlightedIdx(idx)}
                     onClick={() => handleSelectSearchResult(item)}
-                    className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left text-sm transition last:border-none ${
-                      isActive ? "bg-emerald-50/90" : "hover:bg-slate-50"
+                    className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left text-sm transition-colors last:border-none ${
+                      isActive ? "bg-[#F0FDFA]" : "hover:bg-[#F8FAFC]"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="break-words font-medium text-slate-900">
+                      <div className="break-words font-semibold text-[#0F172A]">
                         {item.name}
                       </div>
-                      <div className="break-words text-xs text-slate-500">
+                      <div className="break-words text-xs text-[#64748B]">
                         {fullSubtitle || "India"}
                       </div>
                     </div>
-                    <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#64748B]">
                       {item.lat.toFixed(2)}, {item.lon.toFixed(2)}
                     </span>
                   </button>
@@ -650,7 +662,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
             !searching &&
             query.trim().length >= 2 &&
             searchResults.length === 0 && (
-              <div className="absolute left-0 right-0 top-full z-[1150] mt-1.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 shadow-xl">
+              <div className="absolute left-0 right-0 top-full z-[1150] mt-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#64748B] shadow-xl">
                 No matching Indian city, district, or PIN code found for &ldquo;
                 {query.trim()}&rdquo;.
               </div>
@@ -661,15 +673,15 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
           <button
             type="button"
             onClick={handleUseMyLocation}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 transition hover:border-cyan-500/60 hover:bg-cyan-50/40 hover:text-cyan-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#0D9488] hover:bg-[#F0FDFA] hover:text-[#0F766E]"
           >
-            <LocateFixed className="h-4 w-4 text-cyan-600" />
+            <LocateFixed className="h-4 w-4 text-[#0D9488]" />
             Use My Location
           </button>
           <button
             type="button"
             onClick={handleResetBhubaneswar}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#CCFBF1]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset to Bhubaneswar
@@ -677,202 +689,211 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
         </div>
       </div>
 
-      {/* 65% Map / 35% Locality Intelligence Drawer */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="relative z-0 h-[440px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[540px] lg:col-span-8 lg:h-[740px]">
-          <MapContainer
-            center={[BHUBANESWAR.lat, BHUBANESWAR.lon]}
-            zoom={5}
-            className="h-full w-full"
-            scrollWheelZoom={true}
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-              maxZoom={19}
-            />
-            <MapController
-              target={viewportTarget}
-              onMapClick={(lat, lon) =>
-                loadLocation({
-                  lat,
-                  lon,
-                  minZoom: 6,
-                  isCustomPin: true,
-                })
-              }
-            />
+      {/* Row 1: Spacious Interactive Map + Current Location Intelligence Card (no nested scrollbars) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Compass className="h-4 w-4 text-[#0D9488]" />
+              <span className="text-sm font-semibold text-[#0F172A]">
+                All-India Atmospheric Monitoring Map
+              </span>
+            </div>
+            <span className="text-xs text-[#64748B]">
+              {loadingHubs
+                ? "Loading 27 CAMS locations..."
+                : "26 Training Hubs + Bhubaneswar · Click anywhere to drop a pin"}
+            </span>
+          </div>
 
-            {hubs.map((hub) => {
-              const isSelected =
-                !customPin &&
-                Math.abs(headerLocation.lat - hub.lat) < 0.05 &&
-                Math.abs(headerLocation.lon - hub.lon) < 0.05;
-              return (
+          <div className="relative z-0 h-[420px] w-full sm:h-[520px] lg:flex-1 lg:min-h-[540px]">
+            <MapContainer
+              center={[BHUBANESWAR.lat, BHUBANESWAR.lon]}
+              zoom={5}
+              className="h-full w-full"
+              scrollWheelZoom={true}
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+                maxZoom={19}
+              />
+              <MapController
+                target={viewportTarget}
+                onMapClick={(lat, lon) =>
+                  loadLocation({
+                    lat,
+                    lon,
+                    minZoom: 6,
+                    isCustomPin: true,
+                  })
+                }
+              />
+
+              {hubs.map((hub) => {
+                const isSelected =
+                  !customPin &&
+                  Math.abs(headerLocation.lat - hub.lat) < 0.05 &&
+                  Math.abs(headerLocation.lon - hub.lon) < 0.05;
+                return (
+                  <CircleMarker
+                    key={hub.city}
+                    center={[hub.lat, hub.lon]}
+                    radius={hub.is_default || isSelected ? 10 : 7}
+                    pathOptions={{
+                      color: isSelected
+                        ? "#0F172A"
+                        : hub.is_historical_hub
+                          ? "#FFFFFF"
+                          : "#0D9488",
+                      fillColor: hub.color,
+                      fillOpacity: 0.92,
+                      weight: isSelected ? 2.5 : 1.8,
+                    }}
+                    eventHandlers={{
+                      click: (e) => {
+                        e.originalEvent.stopPropagation();
+                        loadLocation({
+                          lat: hub.lat,
+                          lon: hub.lon,
+                          name: hub.city,
+                          minZoom: 6,
+                        });
+                      },
+                    }}
+                  >
+                    <LeafletTooltip direction="top" offset={[0, -6]}>
+                      <div className="text-xs font-semibold">
+                        {hub.city}{" "}
+                        {hub.is_default
+                          ? "(Default Reference)"
+                          : hub.is_historical_hub
+                            ? "(Training Hub)"
+                            : ""}
+                      </div>
+                      <div className="text-[11px] tabular-nums">
+                        Est. AQI {Math.round(hub.current_aqi)} · {hub.cpcb_category}
+                      </div>
+                      <div className="text-[10px] text-[#64748B]">
+                        {hub.is_live_atmospheric
+                          ? "CAMS atmospheric estimate"
+                          : "Historical seasonal fallback"}
+                      </div>
+                    </LeafletTooltip>
+                  </CircleMarker>
+                );
+              })}
+
+              {customPin && (
                 <CircleMarker
-                  key={hub.city}
-                  center={[hub.lat, hub.lon]}
-                  radius={hub.is_default || isSelected ? 10 : 7}
+                  center={[customPin.lat, customPin.lon]}
+                  radius={11}
                   pathOptions={{
-                    color: isSelected
-                      ? "#0F172A"
-                      : hub.is_historical_hub
-                        ? "#FFFFFF"
-                        : "#0284C7",
-                    fillColor: hub.color,
+                    color: "#0D9488",
+                    fillColor: selectedLoc
+                      ? getCpcbMeta(selectedLoc.current.aqi).color
+                      : "#0D9488",
                     fillOpacity: 0.92,
-                    weight: isSelected ? 2.5 : 1.8,
-                  }}
-                  eventHandlers={{
-                    click: (e) => {
-                      e.originalEvent.stopPropagation();
-                      loadLocation({
-                        lat: hub.lat,
-                        lon: hub.lon,
-                        name: hub.city,
-                        minZoom: 6,
-                      });
-                    },
+                    weight: 3,
                   }}
                 >
-                  <LeafletTooltip direction="top" offset={[0, -6]}>
-                    <div className="text-xs font-semibold">
-                      {hub.city}{" "}
-                      {hub.is_default
-                        ? "(Default Reference)"
-                        : hub.is_historical_hub
-                          ? "(Training Hub)"
-                          : ""}
-                    </div>
-                    <div className="text-[11px]">
-                      Est. AQI {Math.round(hub.current_aqi)} · {hub.cpcb_category}
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      {hub.is_live_atmospheric
-                        ? "CAMS atmospheric estimate"
-                        : "Historical seasonal fallback"}
-                    </div>
+                  <LeafletTooltip permanent direction="top" offset={[0, -8]}>
+                    <span className="text-xs font-semibold">
+                      {headerLocation.name || "Selected Locality"}
+                    </span>
                   </LeafletTooltip>
                 </CircleMarker>
-              );
-            })}
+              )}
+            </MapContainer>
+          </div>
 
-            {customPin && (
-              <CircleMarker
-                center={[customPin.lat, customPin.lon]}
-                radius={11}
-                pathOptions={{
-                  color: "#0284C7",
-                  fillColor: selectedLoc
-                    ? getCpcbMeta(selectedLoc.current.aqi).color
-                    : "#0284C7",
-                  fillOpacity: 0.92,
-                  weight: 3,
-                }}
-              >
-                <LeafletTooltip permanent direction="top" offset={[0, -8]}>
-                  <span className="text-xs font-semibold">
-                    {headerLocation.name || "Selected Locality"}
-                  </span>
-                </LeafletTooltip>
-              </CircleMarker>
-            )}
-          </MapContainer>
-
-          <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-xs text-slate-700 shadow-sm backdrop-blur">
-            <Compass className="h-3.5 w-3.5 text-emerald-600" />
-            <span>
-              {loadingHubs
-                ? "Loading CAMS hub estimates..."
-                : "26 Historical Training Hubs + Bhubaneswar Default · Click anywhere in India to evaluate"}
-            </span>
+          <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+            <CpcbLegend compact />
           </div>
         </div>
 
-        {/* Locality Intelligence Drawer */}
-        <aside className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4 lg:h-[740px] lg:overflow-y-auto">
-          <div className="space-y-3.5">
-            {/* Immediate Selected Location Header (never displays stale location info) */}
-            <div className="space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-1.5 text-slate-900">
-                    <MapPin className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <h2 className="text-lg font-bold leading-tight">
-                      {headerLocation.name}
-                    </h2>
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {[headerLocation.district, headerLocation.state]
-                      .filter(Boolean)
-                      .join(", ") || "India"}{" "}
-                    · {headerLocation.lat.toFixed(2)}°N,{" "}
-                    {headerLocation.lon.toFixed(2)}°E
-                  </p>
+        {/* Right Panel: Selected Location Hero + Pollutants + Weather + CTA */}
+        <aside className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-5">
+          <div className="space-y-4">
+            {/* Location Title & Coordinates */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[#0F172A]">
+                  <MapPin className="h-5 w-5 shrink-0 text-[#0D9488]" />
+                  <h2 className="truncate text-xl font-bold tracking-tight">
+                    {headerLocation.name}
+                  </h2>
                 </div>
-                {loadingLoc && (
-                  <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-                    Fetching...
+                <p className="mt-1 text-xs text-[#64748B]">
+                  {[headerLocation.district, headerLocation.state]
+                    .filter(Boolean)
+                    .join(", ") || "India"}{" "}
+                  ·{" "}
+                  <span className="font-mono tabular-nums">
+                    {headerLocation.lat.toFixed(2)}°N, {headerLocation.lon.toFixed(2)}°E
                   </span>
-                )}
+                </p>
               </div>
+              {loadingLoc && (
+                <span className="shrink-0 rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2.5 py-0.5 text-[11px] font-medium text-[#0F766E]">
+                  Fetching...
+                </span>
+              )}
+            </div>
 
-              {loadingLoc ? (
-                <DrawerSkeleton />
-              ) : locError ? (
-                <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                  <div className="font-semibold">Unable to load AQI estimate</div>
-                  <p className="text-xs leading-relaxed text-red-600">
-                    {locError}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {lastRequestParams && (
-                      <button
-                        type="button"
-                        onClick={() => loadLocation(lastRequestParams)}
-                        className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-                      >
-                        Retry
-                      </button>
-                    )}
+            {loadingLoc ? (
+              <SummarySkeleton />
+            ) : locError ? (
+              <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                <div className="font-semibold">Unable to load AQI estimate</div>
+                <p className="text-xs leading-relaxed text-red-700">{locError}</p>
+                <div className="flex flex-wrap gap-2">
+                  {lastRequestParams && (
                     <button
                       type="button"
-                      onClick={handleResetBhubaneswar}
-                      className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                      onClick={() => loadLocation(lastRequestParams)}
+                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700"
                     >
-                      Reset to Bhubaneswar
+                      Retry
                     </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleResetBhubaneswar}
+                    className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+                  >
+                    Reset to Bhubaneswar
+                  </button>
                 </div>
-              ) : selectedLoc && currentMeta ? (
-                <>
-                  {/* Geographic Coverage Pill */}
+              </div>
+            ) : selectedLoc && currentMeta ? (
+              <>
+                {/* Provenance & Coverage Badges */}
+                <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <div className="group relative inline-flex items-center">
                       {selectedLoc.is_historical_training_hub ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
                           Historical Training Hub · {selectedLoc.nearest_cpcb_city}
                           <Info className="h-3 w-3 opacity-80" />
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-medium text-cyan-700">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2.5 py-1 text-[11px] font-medium text-[#0F766E]">
                           Atmospheric Grid Estimate — Unseen Training Location (
-                          {selectedLoc.distance_km} km from{" "}
-                          {selectedLoc.nearest_cpcb_city})
+                          {selectedLoc.distance_km} km from {selectedLoc.nearest_cpcb_city})
                           <Info className="h-3 w-3 opacity-80" />
                         </span>
                       )}
-                      <div className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-72 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600 shadow-lg group-hover:block">
+                      <div className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-72 rounded-xl border border-[#E2E8F0] bg-white p-3 text-[11px] leading-relaxed text-[#64748B] shadow-lg group-hover:block">
                         {selectedLoc.is_historical_training_hub
-                          ? "City included in the 2015–Jul 2020 Kaggle CPCB training dataset. Current AQI is still modeled from CAMS atmospheric grids + LightGBM (not a physical station feed)."
-                          : "Location was not part of the 26-city 2015–Jul 2020 Kaggle training dataset (absence from the training dataset does not prove absence of physical monitoring stations). Predictions use CAMS atmospheric grids + 3-nearest-training-hub IDW seasonal baselines."}
+                          ? "Included in the 2015–Jul 2020 Kaggle CPCB training dataset. Current AQI is modeled from Copernicus CAMS atmospheric grids + LightGBM (not a physical station feed)."
+                          : "Not part of the 26-city 2015–Jul 2020 Kaggle training dataset (absence from training data does not prove absence of physical monitors). Predictions use CAMS atmospheric grids + 3-nearest-training-hub IDW seasonal baselines."}
                       </div>
                     </div>
 
-                    {/* Data Provenance Pill */}
                     {selectedLoc.is_live_atmospheric ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                        <Radio className="h-3 w-3 text-emerald-600" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#0F172A]">
+                        <Radio className="h-3 w-3 text-[#0D9488]" />
                         CAMS Atmospheric Estimate
                       </span>
                     ) : (
@@ -883,305 +904,379 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <Clock className="h-3 w-3" />
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
+                    <Clock className="h-3 w-3 shrink-0" />
                     <span>
-                      Updated: {formatIstTimestamp(selectedLoc.updated_at)} ·{" "}
+                      Updated {formatIstTimestamp(selectedLoc.updated_at)} ·{" "}
                       {selectedLoc.is_historical_station
                         ? "CPCB Ground Station"
                         : "Modeled estimate (non-station)"}
                     </span>
                   </div>
+                </div>
 
-                  {!selectedLoc.is_historical_training_hub && (
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
-                      <strong>Coverage note:</strong> Unseen training location —
-                      absence from the 2015–Jul 2020 training set does not prove
-                      absence of physical monitors. Seasonal curve uses
-                      3-nearest-training-hub IDW interpolation; CAMS (~40 km grid)
-                      may smooth local roadside peaks.
-                    </div>
-                  )}
-
-                  {/* Hero AQI Card */}
-                  <div
-                    className="rounded-xl border p-4"
-                    style={{
-                      borderColor: currentMeta.borderTint,
-                      backgroundColor: currentMeta.bgTint,
-                    }}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="text-xs font-medium uppercase tracking-wider text-slate-600">
-                          Current-Hour Est. AQI ({selectedLoc.today_estimate_date})
-                        </div>
-                        <div
-                          className="mt-1 text-4xl font-extrabold tracking-tight"
-                          style={{ color: currentMeta.textColor }}
-                        >
-                          {Math.round(selectedLoc.current.aqi)}
-                        </div>
+                {/* Large Current-Hour AQI Hero Card */}
+                <div
+                  className="rounded-2xl border p-5"
+                  style={{
+                    borderColor: currentMeta.borderTint,
+                    backgroundColor: currentMeta.bgTint,
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                        Current-Hour Estimated AQI · {selectedLoc.today_estimate_date}
                       </div>
-                      <div className="text-right">
-                        <AqiBadge
-                          aqi={selectedLoc.current.aqi}
-                          category={selectedLoc.current.cpcb_category}
-                          size="md"
-                        />
-                        <div className="mt-2 text-xs text-slate-600">
-                          Dominant:{" "}
-                          <span className="font-semibold text-slate-900">
-                            {selectedLoc.current.dominant_pollutant}
-                          </span>
-                        </div>
+                      <div
+                        className="mt-1 text-5xl font-extrabold tabular-nums tracking-tight"
+                        style={{ color: currentMeta.textColor }}
+                      >
+                        {Math.round(selectedLoc.current.aqi)}
                       </div>
                     </div>
-                    <p className="mt-3 text-xs leading-relaxed text-slate-700">
-                      {selectedLoc.current.advisory}
-                    </p>
+                    <div className="text-left sm:text-right">
+                      <AqiBadge
+                        aqi={selectedLoc.current.aqi}
+                        category={selectedLoc.current.cpcb_category}
+                        size="md"
+                      />
+                      <div className="mt-2.5 text-xs text-[#64748B]">
+                        Dominant Pollutant:{" "}
+                        <strong className="text-[#0F172A]">
+                          {selectedLoc.current.dominant_pollutant}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
+                  <p className="mt-3.5 border-t border-black/5 pt-3 text-xs leading-relaxed text-[#0F172A]/85">
+                    {selectedLoc.current.advisory}
+                  </p>
+                </div>
 
-                  {/* 6-Pollutant + Weather Mini Grid */}
-                  <div className="grid grid-cols-3 gap-2">
+                {/* 6 Pollutant Metric Cards */}
+                <div>
+                  <div className="mb-2 text-xs font-semibold text-[#0F172A]">
+                    Modeled Atmospheric Pollutants
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                     {[
                       {
                         label: "PM2.5",
-                        val: `${selectedLoc.current.pollutants.pm25}`,
+                        val: selectedLoc.current.pollutants.pm25,
                         unit: "µg/m³",
                       },
                       {
                         label: "PM10",
-                        val: `${selectedLoc.current.pollutants.pm10}`,
+                        val: selectedLoc.current.pollutants.pm10,
                         unit: "µg/m³",
                       },
                       {
                         label: "NO₂",
-                        val: `${selectedLoc.current.pollutants.no2}`,
+                        val: selectedLoc.current.pollutants.no2,
                         unit: "µg/m³",
                       },
                       {
                         label: "SO₂",
-                        val: `${selectedLoc.current.pollutants.so2}`,
+                        val: selectedLoc.current.pollutants.so2,
                         unit: "µg/m³",
                       },
                       {
                         label: "CO",
-                        val: `${selectedLoc.current.pollutants.co}`,
+                        val: selectedLoc.current.pollutants.co,
                         unit: "mg/m³",
                       },
                       {
                         label: "O₃",
-                        val: `${selectedLoc.current.pollutants.o3}`,
+                        val: selectedLoc.current.pollutants.o3,
                         unit: "µg/m³",
                       },
                     ].map((item) => (
                       <div
                         key={item.label}
-                        className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+                        className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3"
                       >
-                        <div className="text-[10px] font-medium text-slate-500">
-                          {item.label}
+                        <div className="flex items-center justify-between text-[11px] font-medium text-[#64748B]">
+                          <span>{item.label}</span>
+                          <span className="text-[10px]">{item.unit}</span>
                         </div>
-                        <div className="mt-0.5 text-sm font-bold text-slate-900">
-                          {item.val}{" "}
-                          <span className="text-[10px] font-normal text-slate-500">
-                            {item.unit}
-                          </span>
+                        <div className="mt-1 text-base font-bold tabular-nums text-[#0F172A]">
+                          {item.val}
                         </div>
                       </div>
                     ))}
                   </div>
+                </div>
 
-                  <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-                    <span className="inline-flex items-center gap-1">
-                      <Thermometer className="h-3.5 w-3.5 text-amber-500" />
-                      {selectedLoc.current.weather.temp_c}°C
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Droplets className="h-3.5 w-3.5 text-cyan-600" />
-                      {selectedLoc.current.weather.humidity_pct}% RH
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Wind className="h-3.5 w-3.5 text-emerald-600" />
-                      {selectedLoc.current.weather.wind_speed_kmh} km/h
-                    </span>
-                  </div>
+                {/* Weather Strip */}
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {[
+                    {
+                      icon: Thermometer,
+                      label: "Temp",
+                      val: `${selectedLoc.current.weather.temp_c}°C`,
+                    },
+                    {
+                      icon: Droplets,
+                      label: "Humidity",
+                      val: `${selectedLoc.current.weather.humidity_pct}%`,
+                    },
+                    {
+                      icon: Wind,
+                      label: "Wind",
+                      val: `${selectedLoc.current.weather.wind_speed_kmh} km/h`,
+                    },
+                    {
+                      icon: Gauge,
+                      label: "Pressure",
+                      val: `${Math.round(selectedLoc.current.weather.pressure_hpa)} hPa`,
+                    },
+                    {
+                      icon: CloudRain,
+                      label: "Rain",
+                      val: `${selectedLoc.current.weather.precip_mm} mm`,
+                    },
+                  ].map((w) => {
+                    const WIcon = w.icon;
+                    return (
+                      <div
+                        key={w.label}
+                        className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-center"
+                      >
+                        <div className="inline-flex items-center gap-1 text-[10px] text-[#64748B]">
+                          <WIcon className="h-3 w-3 text-[#0D9488]" />
+                          {w.label}
+                        </div>
+                        <div className="mt-0.5 text-xs font-semibold tabular-nums text-[#0F172A]">
+                          {w.val}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
-                  {/* 5-Day ML Forecast Chart (Tomorrow..+5, tight honest Y-domain) */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                    <div className="mb-1 flex items-center justify-between">
-                      <h3 className="text-xs font-semibold text-slate-800">
-                        Next 5-Day Forecast (Tomorrow → +5d)
-                      </h3>
-                      <span className="text-[10px] text-slate-500">
-                        Daily Recursive XGBoost · IST
-                      </span>
-                    </div>
-                    <p className="mb-2 text-[10px] leading-snug text-slate-500">
-                      Today 24h forecast-assisted daily seed:{" "}
-                      <strong className="text-slate-700">
-                        {Math.round(selectedLoc.today_daily_estimate_aqi)}
-                      </strong>{" "}
-                      AQI · Prior lags from completed CAMS daily averages (&lt;{" "}
-                      {selectedLoc.today_estimate_date}).
-                    </p>
-                    <div className="h-36 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart
-                          data={forecastChartData}
-                          margin={{ top: 6, right: 8, left: 4, bottom: 2 }}
-                        >
-                          <defs>
-                            <linearGradient id="aqiGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
-                              <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" />
-                          <XAxis
-                            dataKey="date"
-                            tick={{ fill: "#64748B", fontSize: 10 }}
-                          />
-                          <YAxis
-                            domain={forecastDomain}
-                            tick={{ fill: "#64748B", fontSize: 10 }}
-                            width={40}
-                            label={{
-                              value: "AQI",
-                              angle: -90,
-                              position: "insideLeft",
-                              fill: "#64748B",
-                              fontSize: 10,
-                            }}
-                          />
-                          {visibleRefLines.map((rl) => (
-                            <ReferenceLine
-                              key={rl.value}
-                              y={rl.value}
-                              stroke={rl.color}
-                              strokeDasharray="3 3"
-                            />
-                          ))}
-                          <RechartsTooltip
-                            contentStyle={{
-                              backgroundColor: "#FFFFFF",
-                              borderColor: "#E2E8F0",
-                              color: "#0F172A",
-                              fontSize: "11px",
-                            }}
-                            formatter={(val, _name, item) => [
-                              `${val} (${(item?.payload as { cpcb_category?: string })?.cpcb_category || ""})`,
-                              "Predicted AQI",
-                            ]}
-                            labelFormatter={(label, items) =>
-                              String(
-                                (items?.[0]?.payload as { fullDate?: string })
-                                  ?.fullDate || label
-                              )
-                            }
-                          />
-                          <Area
-                            type="monotone"
-                            dataKey="predicted_aqi"
-                            name="Forecast AQI"
-                            stroke="#059669"
-                            strokeWidth={2}
-                            dot={{
-                              r: 3.5,
-                              fill: "#059669",
-                              stroke: "#FFFFFF",
-                              strokeWidth: 1.5,
-                            }}
-                            fill="url(#aqiGrad)"
-                          />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
-
-                    {/* Compact 5-day date, AQI & severity strip */}
-                    <div className="mt-2 grid grid-cols-5 gap-1">
-                      {forecastChartData.map((d) => {
-                        const meta = getCpcbMeta(d.predicted_aqi);
-                        return (
-                          <div
-                            key={d.fullDate}
-                            className="rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-center"
-                          >
-                            <div className="text-[10px] font-medium text-slate-500">
-                              {d.date}
-                            </div>
-                            <div
-                              className="text-xs font-bold"
-                              style={{ color: meta.textColor }}
-                            >
-                              {Math.round(d.predicted_aqi)}
-                            </div>
-                            <div className="truncate text-[9px] text-slate-500">
-                              {d.cpcb_category}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* 12-Month Seasonal Pattern Sparkline */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                    <div className="mb-2 flex items-center justify-between">
-                      <h3 className="text-xs font-semibold text-slate-800">
-                        12-Month Seasonal Pattern
-                      </h3>
-                      <span className="text-[10px] text-slate-500">
-                        {selectedLoc.is_historical_training_hub
-                          ? "Historical Hub Profile (2015–2020)"
-                          : "IDW Regional Seasonal Estimate"}
-                      </span>
-                    </div>
-                    <div className="h-24 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={seasonalChartData}>
-                          <XAxis
-                            dataKey="name"
-                            tick={{ fill: "#64748B", fontSize: 9 }}
-                          />
-                          <YAxis hide domain={[0, "dataMax + 30"]} />
-                          <RechartsTooltip
-                            contentStyle={{
-                              backgroundColor: "#FFFFFF",
-                              borderColor: "#E2E8F0",
-                              color: "#0F172A",
-                              fontSize: "11px",
-                            }}
-                          />
-                          <Area
-                            type="monotone"
-                            dataKey="avg_aqi"
-                            name="Monthly Avg AQI"
-                            stroke="#0284C7"
-                            strokeWidth={1.8}
-                            fill="#0284C7"
-                            fillOpacity={0.14}
-                          />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-
-                  {/* Handoff Button */}
-                  <button
-                    type="button"
-                    onClick={handleOpenSimulator}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-                  >
-                    Open in What-If Simulator
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </>
-              ) : null}
-            </div>
+                {/* Handoff CTA */}
+                <button
+                  type="button"
+                  onClick={handleOpenSimulator}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0F766E]"
+                >
+                  Open in What-If Simulator
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </>
+            ) : null}
           </div>
         </aside>
+      </div>
+
+      {/* Row 2: Spacious 5-Day Forecast & 12-Month Seasonal Trends */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <SectionCard
+          title="Next 5-Day Forecast (Tomorrow → +5d)"
+          subtitle={
+            selectedLoc
+              ? `Today 24h forecast-assisted daily seed: ${Math.round(
+                  selectedLoc.today_daily_estimate_aqi
+                )} AQI · Prior lags from completed daily averages (< ${
+                  selectedLoc.today_estimate_date
+                })`
+              : "Daily recursive XGBoost forecast (Asia/Kolkata)"
+          }
+          headerRight={
+            <span className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#64748B]">
+              Recursive XGBoost · IST
+            </span>
+          }
+        >
+          {loadingLoc ? (
+            <ChartSkeleton />
+          ) : selectedLoc ? (
+            <div className="space-y-4">
+              <div className="h-52 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={forecastChartData}
+                    margin={{ top: 10, right: 14, left: 6, bottom: 4 }}
+                  >
+                    <defs>
+                      <linearGradient id="aqiForecastTeal" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#0D9488" stopOpacity={0.22} />
+                        <stop offset="95%" stopColor="#0D9488" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fill: "#64748B", fontSize: 11 }}
+                      axisLine={{ stroke: "#E2E8F0" }}
+                    />
+                    <YAxis
+                      domain={forecastDomain}
+                      tick={{ fill: "#64748B", fontSize: 11 }}
+                      axisLine={{ stroke: "#E2E8F0" }}
+                      width={44}
+                      label={{
+                        value: "AQI",
+                        angle: -90,
+                        position: "insideLeft",
+                        fill: "#64748B",
+                        fontSize: 11,
+                      }}
+                    />
+                    {visibleRefLines.map((rl) => (
+                      <ReferenceLine
+                        key={rl.value}
+                        y={rl.value}
+                        stroke={rl.color}
+                        strokeDasharray="4 4"
+                      />
+                    ))}
+                    <RechartsTooltip
+                      contentStyle={{
+                        backgroundColor: "#FFFFFF",
+                        borderColor: "#E2E8F0",
+                        borderRadius: "10px",
+                        color: "#0F172A",
+                        fontSize: "12px",
+                      }}
+                      formatter={(val, _name, item) => [
+                        `${val} (${(item?.payload as { cpcb_category?: string })?.cpcb_category || ""})`,
+                        "Predicted AQI",
+                      ]}
+                      labelFormatter={(label, items) =>
+                        String(
+                          (items?.[0]?.payload as { fullDate?: string })?.fullDate ||
+                            label
+                        )
+                      }
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="predicted_aqi"
+                      name="Forecast AQI"
+                      stroke="#0D9488"
+                      strokeWidth={2.25}
+                      dot={{
+                        r: 4,
+                        fill: "#0D9488",
+                        stroke: "#FFFFFF",
+                        strokeWidth: 1.5,
+                      }}
+                      fill="url(#aqiForecastTeal)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="grid grid-cols-5 gap-2">
+                {forecastChartData.map((d) => {
+                  const meta = getCpcbMeta(d.predicted_aqi);
+                  return (
+                    <div
+                      key={d.fullDate}
+                      className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2 text-center"
+                    >
+                      <div className="text-[11px] font-medium text-[#64748B]">
+                        {d.date}
+                      </div>
+                      <div
+                        className="mt-0.5 text-sm font-bold tabular-nums"
+                        style={{ color: meta.textColor }}
+                      >
+                        {Math.round(d.predicted_aqi)}
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] font-medium text-[#64748B]">
+                        {d.cpcb_category}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </SectionCard>
+
+        <SectionCard
+          title="12-Month Seasonal Pattern & Coverage Limitations"
+          subtitle={
+            selectedLoc
+              ? selectedLoc.is_historical_training_hub
+                ? `Historical Hub Profile (${selectedLoc.nearest_cpcb_city}, 2015–Jul 2020)`
+                : "IDW Regional Seasonal Estimate (3 Nearest Historical Training Hubs)"
+              : "Historical baseline profile"
+          }
+          headerRight={
+            <span className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#64748B]">
+              2015–Jul 2020 Baseline
+            </span>
+          }
+        >
+          {loadingLoc ? (
+            <ChartSkeleton />
+          ) : selectedLoc ? (
+            <div className="space-y-4">
+              <div className="h-52 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={seasonalChartData}
+                    margin={{ top: 10, right: 14, left: 6, bottom: 4 }}
+                  >
+                    <defs>
+                      <linearGradient id="seasonalSlate" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#0284C7" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#0284C7" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: "#64748B", fontSize: 11 }}
+                      axisLine={{ stroke: "#E2E8F0" }}
+                    />
+                    <YAxis
+                      domain={[0, "dataMax + 30"]}
+                      tick={{ fill: "#64748B", fontSize: 11 }}
+                      axisLine={{ stroke: "#E2E8F0" }}
+                      width={44}
+                      label={{
+                        value: "Avg AQI",
+                        angle: -90,
+                        position: "insideLeft",
+                        fill: "#64748B",
+                        fontSize: 11,
+                      }}
+                    />
+                    <RechartsTooltip
+                      contentStyle={{
+                        backgroundColor: "#FFFFFF",
+                        borderColor: "#E2E8F0",
+                        borderRadius: "10px",
+                        color: "#0F172A",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="avg_aqi"
+                      name="Monthly Avg AQI"
+                      stroke="#0284C7"
+                      strokeWidth={2}
+                      fill="url(#seasonalSlate)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#64748B]">
+                <strong className="text-[#0F172A]">Provenance &amp; Limitations:</strong>{" "}
+                {selectedLoc.provenance_note}{" "}
+                {!selectedLoc.is_historical_training_hub &&
+                  "Absence from the 2015–Jul 2020 training dataset does not prove absence of physical monitoring stations; coarse ~40 km CAMS atmospheric grids may smooth local roadside peaks."}
+              </div>
+            </div>
+          ) : null}
+        </SectionCard>
       </div>
     </div>
   );

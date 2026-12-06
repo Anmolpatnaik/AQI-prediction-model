@@ -4,9 +4,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: "#0B1120",
-        card: "#111827",
-        borderDark: "#1F2937",
+        canvas: "#F8FAFC",
+        card: "#FFFFFF",
+        ink: "#0F172A",
+        muted: "#64748B",
+        accent: "#0D9488",
+        borderLight: "#E2E8F0",
+      },
+      fontFamily: {
+        sans: [
+          "Inter",
+          "system-ui",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif",
+        ],
       },
     },
   },

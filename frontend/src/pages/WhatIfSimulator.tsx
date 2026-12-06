@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Info,
   Lock,
   RotateCcw,
   SlidersHorizontal,
@@ -24,6 +25,7 @@ import {
   type SimulatorPreset,
 } from "../api/client";
 import { AqiBadge, getCpcbMeta } from "../components/AqiBadge";
+import { SectionCard } from "../components/ui/SectionCard";
 
 const DEFAULT_BHUBANESWAR_PAYLOAD: SimulatePayload = {
   pm25: 42.0,
@@ -65,9 +67,12 @@ interface SliderSpec {
   step: number;
 }
 
-const POLLUTANT_SLIDERS: SliderSpec[] = [
-  { key: "pm25", label: "PM2.5", unit: "µg/m³", min: 0, max: 600, step: 1 },
-  { key: "pm10", label: "PM10", unit: "µg/m³", min: 0, max: 800, step: 1 },
+const PARTICULATE_SLIDERS: SliderSpec[] = [
+  { key: "pm25", label: "PM2.5 (Fine Particulate)", unit: "µg/m³", min: 0, max: 600, step: 1 },
+  { key: "pm10", label: "PM10 (Coarse Particulate)", unit: "µg/m³", min: 0, max: 800, step: 1 },
+];
+
+const GASEOUS_SLIDERS: SliderSpec[] = [
   { key: "no2", label: "NO₂", unit: "µg/m³", min: 0, max: 300, step: 1 },
   { key: "so2", label: "SO₂", unit: "µg/m³", min: 0, max: 150, step: 0.5 },
   { key: "co", label: "CO", unit: "mg/m³", min: 0, max: 20, step: 0.05 },
@@ -88,13 +93,27 @@ const WEATHER_SLIDERS: SliderSpec[] = [
   { key: "precip_mm", label: "Rainfall", unit: "mm", min: 0, max: 100, step: 0.5 },
   {
     key: "pressure_hpa",
-    label: "Pressure",
+    label: "Surface Pressure",
     unit: "hPa",
     min: 980,
     max: 1030,
     step: 0.5,
   },
 ];
+
+const UNIT_BY_FEATURE: Record<string, string> = {
+  "PM2.5": "µg/m³",
+  PM10: "µg/m³",
+  NO2: "µg/m³",
+  SO2: "µg/m³",
+  CO: "mg/m³",
+  O3: "µg/m³",
+  temp_c: "°C",
+  humidity_pct: "%",
+  wind_speed_kmh: "km/h",
+  pressure_hpa: "hPa",
+  precip_mm: "mm",
+};
 
 interface WhatIfSimulatorProps {
   handoffPayload: { label: string; payload: SimulatePayload } | null;
@@ -138,7 +157,7 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
         }
       })
       .catch(() => {
-        // fallback stays active
+        // default fallback remains active
       });
   }, [handoffPayload]);
 
@@ -165,6 +184,7 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
 
       try {
         const res = await apiClient.simulate(payload, controller.signal);
+        if (controller.signal.aborted) return;
         setSimResult(res);
         if (lockNextResultAsBaselineRef.current) {
           setBaselineResult(res);
@@ -175,7 +195,9 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
           setError(err instanceof Error ? err.message : "Simulation failed");
         }
       } finally {
-        setSimulating(false);
+        if (!controller.signal.aborted) {
+          setSimulating(false);
+        }
       }
     }, 150);
 
@@ -212,24 +234,74 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
 
   const top8Shap = useMemo(() => {
     if (!simResult) return [];
-    return simResult.shap_contributions.slice(0, 8).map((item) => ({
-      ...item,
-      displayLabel: `${item.label} (${item.value})`,
-    }));
+    return simResult.shap_contributions.slice(0, 8).map((item) => {
+      const unit = UNIT_BY_FEATURE[item.feature];
+      return {
+        ...item,
+        displayLabel: unit
+          ? `${item.label} (${item.value} ${unit})`
+          : `${item.label} (${item.value})`,
+      };
+    });
   }, [simResult]);
 
   const baselineAqi = baselineResult?.predicted_aqi ?? simResult?.predicted_aqi ?? 0;
   const currentAqi = simResult?.predicted_aqi ?? 0;
-  const delta = Math.round((currentAqi - baselineAqi) * 10) / 10;
+  const absDelta = Math.round((currentAqi - baselineAqi) * 10) / 10;
+  const pctDelta =
+    baselineAqi > 0
+      ? Math.round(((currentAqi - baselineAqi) / baselineAqi) * 1000) / 10
+      : 0;
   const currentMeta = getCpcbMeta(currentAqi);
 
+  const renderSliderCard = (spec: SliderSpec) => (
+    <div
+      key={spec.key}
+      className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+    >
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <label
+          htmlFor={`sim-${spec.key}`}
+          className="text-xs font-semibold text-[#0F172A]"
+        >
+          {spec.label}{" "}
+          <span className="font-normal text-[#64748B]">({spec.unit})</span>
+        </label>
+        <input
+          type="number"
+          aria-label={`${spec.label} value`}
+          min={spec.min}
+          max={spec.max}
+          step={spec.step}
+          value={payload[spec.key]}
+          onChange={(e) => updateField(spec.key, parseFloat(e.target.value))}
+          className="w-20 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-right text-xs font-semibold tabular-nums text-[#0F766E] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/15"
+        />
+      </div>
+      <input
+        id={`sim-${spec.key}`}
+        type="range"
+        min={spec.min}
+        max={spec.max}
+        step={spec.step}
+        value={payload[spec.key]}
+        onChange={(e) => updateField(spec.key, parseFloat(e.target.value))}
+        className="w-full cursor-pointer"
+      />
+      <div className="mt-1 flex justify-between text-[10px] tabular-nums text-[#64748B]">
+        <span>{spec.min}</span>
+        <span>{spec.max}</span>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-4">
-      {/* Top Preset & Baseline Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+    <div className="space-y-5">
+      {/* Top Scenario & Experiment Controls Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-600" />
+          <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B]">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#0D9488]" />
             Scenarios:
           </span>
           {(presets.length > 0
@@ -250,10 +322,10 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
                 key={preset.id}
                 type="button"
                 onClick={() => handleSelectPreset(preset)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300"
-                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                    ? "border border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E]"
+                    : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A]"
                 }`}
               >
                 {preset.label}
@@ -261,7 +333,7 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
             );
           })}
           {activePresetId === "custom_handoff" && (
-            <span className="rounded-xl bg-cyan-50 px-3 py-1.5 text-xs font-medium text-cyan-700 ring-1 ring-cyan-200">
+            <span className="rounded-xl border border-[#99F6E4] bg-[#F0FDFA] px-3 py-1.5 text-xs font-semibold text-[#0F766E]">
               {sourceLabel}
             </span>
           )}
@@ -271,15 +343,15 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
           <button
             type="button"
             onClick={handleLockBaseline}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#0D9488] hover:bg-[#F0FDFA] hover:text-[#0F766E]"
           >
-            <Lock className="h-3.5 w-3.5 text-emerald-600" />
+            <Lock className="h-3.5 w-3.5 text-[#0D9488]" />
             Lock as Baseline
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#64748B] transition-colors hover:bg-slate-100 hover:text-[#0F172A]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset
@@ -287,110 +359,161 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
         </div>
       </div>
 
-      {/* Main 2-Column Simulator */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left Column: Sliders */}
-        <div className="space-y-4 lg:col-span-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">
-              Pollutant Policy Levers
-            </h2>
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {POLLUTANT_SLIDERS.map((spec) => (
-                <div
-                  key={spec.key}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <label className="text-xs font-medium text-slate-700">
-                      {spec.label}{" "}
-                      <span className="text-[10px] text-slate-500">
-                        ({spec.unit})
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      min={spec.min}
-                      max={spec.max}
-                      step={spec.step}
-                      value={payload[spec.key]}
-                      onChange={(e) =>
-                        updateField(spec.key, parseFloat(e.target.value))
-                      }
-                      className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs font-semibold text-emerald-700 focus:border-emerald-500 focus:outline-none"
-                    />
-                  </div>
-                  <input
-                    type="range"
-                    min={spec.min}
-                    max={spec.max}
-                    step={spec.step}
-                    value={payload[spec.key]}
-                    onChange={(e) =>
-                      updateField(spec.key, parseFloat(e.target.value))
-                    }
-                    className="w-full cursor-pointer"
-                  />
-                </div>
-              ))}
+      {/* Primary Visual Element: Baseline vs. Simulated AQI Comparison */}
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-700">
+          {error}
+        </div>
+      )}
+
+      <SectionCard
+        title="Baseline vs. Simulated AQI Experiment"
+        subtitle={`Active scenario: ${sourceLabel}`}
+        headerRight={
+          simulating ? (
+            <span className="rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2.5 py-1 text-[11px] font-medium text-[#0F766E]">
+              Recalculating...
+            </span>
+          ) : (
+            <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#64748B]">
+              LightGBM + TreeSHAP · 150 ms Debounce
+            </span>
+          )
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {/* Baseline AQI */}
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Baseline AQI
             </div>
-          </section>
+            <div className="mt-2 text-4xl font-extrabold tabular-nums tracking-tight text-[#0F172A]">
+              {Math.round(baselineAqi)}
+            </div>
+            <div className="mt-3">
+              <AqiBadge
+                aqi={baselineAqi}
+                category={baselineResult?.cpcb_category}
+                size="md"
+              />
+            </div>
+          </div>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">
-              Weather &amp; Calendar Levers
-            </h2>
+          {/* Simulated AQI */}
+          <div
+            className="rounded-2xl border p-5"
+            style={{
+              borderColor: currentMeta.borderTint,
+              backgroundColor: currentMeta.bgTint,
+            }}
+          >
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Simulated AQI
+            </div>
+            <div
+              className="mt-2 text-5xl font-extrabold tabular-nums tracking-tight"
+              style={{ color: currentMeta.textColor }}
+            >
+              {Math.round(currentAqi)}
+            </div>
+            <div className="mt-3">
+              <AqiBadge
+                aqi={currentAqi}
+                category={simResult?.cpcb_category}
+                size="md"
+              />
+            </div>
+          </div>
+
+          {/* Net Absolute & Percentage Change */}
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Change vs. Baseline
+            </div>
+            <div
+              className={`mt-2 flex flex-wrap items-baseline gap-2 text-3xl font-extrabold tabular-nums ${
+                absDelta < 0
+                  ? "text-[#0D9488]"
+                  : absDelta > 0
+                    ? "text-[#EF4444]"
+                    : "text-[#0F172A]"
+              }`}
+            >
+              <span className="inline-flex items-center gap-1">
+                {absDelta < 0 ? (
+                  <ArrowDownRight className="h-6 w-6" />
+                ) : absDelta > 0 ? (
+                  <ArrowUpRight className="h-6 w-6" />
+                ) : null}
+                {absDelta > 0 ? `+${absDelta}` : `${absDelta}`} pts
+              </span>
+              <span className="text-base font-bold">
+                ({pctDelta > 0 ? `+${pctDelta}%` : `${pctDelta}%`})
+              </span>
+            </div>
+            <div className="mt-3 text-xs text-[#64748B]">
+              Primary SHAP driver:{" "}
+              <strong className="text-[#0F172A]">
+                {simResult?.dominant_driver || "PM2.5"}
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        {simResult && (
+          <div
+            className="mt-4 rounded-xl border bg-[#F8FAFC] px-4 py-3 text-xs leading-relaxed text-[#0F172A]"
+            style={{ borderColor: currentMeta.borderTint }}
+          >
+            <strong className="mr-1.5" style={{ color: currentMeta.textColor }}>
+              CPCB Health Advisory:
+            </strong>
+            {simResult.advisory}
+          </div>
+        )}
+      </SectionCard>
+
+      {/* Main 2-Column Workspace: Controls (Left) + SHAP Attribution (Right) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Left Column: Logical Control Groups */}
+        <div className="space-y-5 lg:col-span-6">
+          <SectionCard
+            title="Particulate Matter Levers"
+            subtitle="Primary inhalable particulate concentrations"
+          >
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {WEATHER_SLIDERS.map((spec) => (
-                <div
-                  key={spec.key}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <label className="text-xs font-medium text-slate-700">
-                      {spec.label}{" "}
-                      <span className="text-[10px] text-slate-500">
-                        ({spec.unit})
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      min={spec.min}
-                      max={spec.max}
-                      step={spec.step}
-                      value={payload[spec.key]}
-                      onChange={(e) =>
-                        updateField(spec.key, parseFloat(e.target.value))
-                      }
-                      className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs font-semibold text-cyan-700 focus:border-cyan-500 focus:outline-none"
-                    />
-                  </div>
-                  <input
-                    type="range"
-                    min={spec.min}
-                    max={spec.max}
-                    step={spec.step}
-                    value={payload[spec.key]}
-                    onChange={(e) =>
-                      updateField(spec.key, parseFloat(e.target.value))
-                    }
-                    className="w-full cursor-pointer"
-                  />
-                </div>
-              ))}
+              {PARTICULATE_SLIDERS.map(renderSliderCard)}
+            </div>
+          </SectionCard>
 
-              {/* Month & Day Type */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <label className="mb-2 block text-xs font-medium text-slate-700">
+          <SectionCard
+            title="Gaseous Pollutant Levers"
+            subtitle="Combustion, industrial & photochemical gases"
+          >
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {GASEOUS_SLIDERS.map(renderSliderCard)}
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Meteorology & Calendar Context"
+            subtitle="Atmospheric dispersion conditions & seasonality"
+          >
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {WEATHER_SLIDERS.map(renderSliderCard)}
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+                <span className="mb-2 block text-xs font-semibold text-[#0F172A]">
                   Month &amp; Day Type
-                </label>
+                </span>
                 <div className="flex items-center gap-2">
                   <select
+                    aria-label="Month"
                     value={payload.month}
                     onChange={(e) =>
                       updateField("month", parseInt(e.target.value, 10))
                     }
-                    className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none"
+                    className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs font-medium text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                   >
                     {MONTHS.map((m, idx) => (
                       <option key={m} value={idx + 1}>
@@ -399,11 +522,12 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
                     ))}
                   </select>
                   <select
+                    aria-label="Day type"
                     value={payload.day_of_week >= 5 ? 6 : 2}
                     onChange={(e) =>
                       updateField("day_of_week", parseInt(e.target.value, 10))
                     }
-                    className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none"
+                    className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs font-medium text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                   >
                     <option value={2}>Weekday</option>
                     <option value={6}>Weekend</option>
@@ -411,153 +535,62 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
                 </div>
               </div>
             </div>
-          </section>
+          </SectionCard>
         </div>
 
-        {/* Right Column: Live Comparison + SHAP Waterfall */}
-        <div className="space-y-4 lg:col-span-6">
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-              {error}
-            </div>
-          )}
-
-          {/* Baseline vs Simulated AQI Card */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                  Baseline vs. Simulated AQI
-                </div>
-                <div className="text-sm font-semibold text-slate-900">
-                  {sourceLabel}
-                </div>
-              </div>
-              {simulating && (
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
-                  Recalculating...
+        {/* Right Column: Live SHAP Contribution Waterfall + Scientific Disclaimer */}
+        <div className="space-y-5 lg:col-span-6">
+          <SectionCard
+            title="Live SHAP Feature Contributions"
+            subtitle={`Top 8 features pushing AQI up (red) or down (teal) from LightGBM base expectation (${
+              simResult?.shap_base_value ?? "—"
+            })`}
+            headerRight={
+              <div className="flex items-center gap-3 text-[11px] font-medium">
+                <span className="inline-flex items-center gap-1 text-[#B91C1C]">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#EF4444]" />
+                  Increases AQI
                 </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                <div className="text-[11px] text-slate-500">Baseline AQI</div>
-                <div className="mt-1 text-2xl font-bold text-slate-800">
-                  {Math.round(baselineAqi)}
-                </div>
-                <div className="mt-2">
-                  <AqiBadge
-                    aqi={baselineAqi}
-                    category={baselineResult?.cpcb_category}
-                  />
-                </div>
-              </div>
-
-              <div
-                className="rounded-xl border p-3.5"
-                style={{
-                  borderColor: currentMeta.borderTint,
-                  backgroundColor: currentMeta.bgTint,
-                }}
-              >
-                <div className="text-[11px] text-slate-600">Simulated AQI</div>
-                <div
-                  className="mt-1 text-3xl font-extrabold"
-                  style={{ color: currentMeta.textColor }}
-                >
-                  {Math.round(currentAqi)}
-                </div>
-                <div className="mt-2">
-                  <AqiBadge
-                    aqi={currentAqi}
-                    category={simResult?.cpcb_category}
-                  />
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                <div className="text-[11px] text-slate-500">Net Delta</div>
-                <div
-                  className={`mt-1 flex items-center gap-1 text-2xl font-bold ${
-                    delta < 0
-                      ? "text-emerald-600"
-                      : delta > 0
-                        ? "text-red-600"
-                        : "text-slate-700"
-                  }`}
-                >
-                  {delta < 0 ? (
-                    <ArrowDownRight className="h-5 w-5" />
-                  ) : delta > 0 ? (
-                    <ArrowUpRight className="h-5 w-5" />
-                  ) : null}
-                  {delta > 0 ? `+${delta}` : `${delta}`} pts
-                </div>
-                <div className="mt-2 text-[11px] text-slate-500">
-                  Top driver:{" "}
-                  <span className="font-semibold text-slate-800">
-                    {simResult?.dominant_driver || "PM2.5"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {simResult && (
-              <div
-                className="mt-4 rounded-xl border bg-slate-50 p-3 text-xs leading-relaxed text-slate-700"
-                style={{
-                  borderColor: currentMeta.borderTint,
-                }}
-              >
-                <span
-                  className="mr-2 font-semibold"
-                  style={{ color: currentMeta.textColor }}
-                >
-                  CPCB Health Advisory:
+                <span className="inline-flex items-center gap-1 text-[#0F766E]">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#0D9488]" />
+                  Reduces AQI
                 </span>
-                {simResult.advisory}
               </div>
-            )}
-          </div>
-
-          {/* Live SHAP Factor Breakdown */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Live SHAP Feature Contributions
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Top 8 features pushing AQI up (red) or down (green) from base
-                  expectation ({simResult?.shap_base_value ?? "—"})
-                </p>
-              </div>
-            </div>
-
-            <div className="h-80 w-full">
+            }
+          >
+            <div className="h-[420px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={top8Shap}
                   layout="vertical"
-                  margin={{ top: 5, right: 20, left: 20, bottom: 5 }}
+                  margin={{ top: 8, right: 24, left: 16, bottom: 8 }}
                 >
                   <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" />
                   <XAxis
                     type="number"
                     tick={{ fill: "#64748B", fontSize: 11 }}
+                    axisLine={{ stroke: "#E2E8F0" }}
+                    label={{
+                      value: "SHAP Contribution (AQI Points)",
+                      position: "insideBottom",
+                      offset: -2,
+                      fill: "#64748B",
+                      fontSize: 11,
+                    }}
                   />
                   <YAxis
                     type="category"
                     dataKey="displayLabel"
-                    width={145}
-                    tick={{ fill: "#334155", fontSize: 11 }}
+                    width={175}
+                    tick={{ fill: "#0F172A", fontSize: 11 }}
+                    axisLine={{ stroke: "#E2E8F0" }}
                   />
-                  <ReferenceLine x={0} stroke="#94A3B8" />
+                  <ReferenceLine x={0} stroke="#64748B" />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "#FFFFFF",
                       borderColor: "#E2E8F0",
+                      borderRadius: "10px",
                       color: "#0F172A",
                       fontSize: "12px",
                     }}
@@ -570,12 +603,32 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
                     {top8Shap.map((entry) => (
                       <Cell
                         key={entry.feature}
-                        fill={entry.shap_value >= 0 ? "#EF4444" : "#22C55E"}
+                        fill={entry.shap_value >= 0 ? "#EF4444" : "#0D9488"}
                       />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
+            </div>
+          </SectionCard>
+
+          <div className="flex items-start gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0D9488]" />
+            <div className="space-y-1 text-xs leading-relaxed text-[#64748B]">
+              <div className="font-semibold text-[#0F172A]">
+                Interpretation Note — Model Sensitivity vs. Causal Policy Outcome
+              </div>
+              <p>
+                Simulated AQI values and SHAP attributions reflect the{" "}
+                <strong className="text-[#0F172A]">
+                  trained LightGBM estimator&apos;s learned statistical response
+                </strong>{" "}
+                to hypothetical feature inputs, not proven causal outcomes of a
+                real-world policy intervention. In atmospheric reality, emissions
+                sources co-vary (e.g., traffic reductions simultaneously alter
+                PM2.5, PM10, NO₂, and CO) and meteorological dispersion varies
+                non-linearly.
+              </p>
             </div>
           </div>
         </div>

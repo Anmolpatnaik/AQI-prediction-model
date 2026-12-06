@@ -33,7 +33,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A]">
       <Navbar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -41,7 +41,7 @@ export const App: React.FC = () => {
         healthError={healthError}
       />
 
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 sm:px-6">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 overflow-x-hidden px-4 py-5 sm:px-6">
         {activeTab === "overview" && (
           <IndiaOverview onOpenInSimulator={handleOpenInSimulator} />
         )}
