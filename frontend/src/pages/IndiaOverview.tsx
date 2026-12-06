@@ -1,0 +1,768 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Compass,
+  Droplets,
+  Info,
+  LocateFixed,
+  MapPin,
+  RotateCcw,
+  Search,
+  Thermometer,
+  Wind,
+} from "lucide-react";
+import {
+  CircleMarker,
+  MapContainer,
+  TileLayer,
+  Tooltip as LeafletTooltip,
+  useMap,
+  useMapEvents,
+} from "react-leaflet";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  apiClient,
+  type HubSummary,
+  type LocationOverviewResponse,
+  type LocationSearchItem,
+  type SimulatePayload,
+} from "../api/client";
+import { AqiBadge, getCpcbMeta } from "../components/AqiBadge";
+
+const BHUBANESWAR = {
+  lat: 20.2961,
+  lon: 85.8245,
+  name: "Bhubaneswar",
+  district: "Khordha",
+  state: "Odisha",
+};
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+interface MapControllerProps {
+  center: [number, number];
+  zoom: number;
+  onMapClick: (lat: number, lon: number) => void;
+}
+
+const MapController: React.FC<MapControllerProps> = ({
+  center,
+  zoom,
+  onMapClick,
+}) => {
+  const map = useMap();
+  const prevCenterRef = useRef<string>("");
+
+  useEffect(() => {
+    const key = `${center[0].toFixed(3)},${center[1].toFixed(3)},${zoom}`;
+    if (prevCenterRef.current !== key) {
+      prevCenterRef.current = key;
+      map.flyTo(center, zoom, { duration: 0.7 });
+    }
+  }, [center, zoom, map]);
+
+  useMapEvents({
+    click(e) {
+      onMapClick(e.latlng.lat, e.latlng.lng);
+    },
+  });
+
+  return null;
+};
+
+interface IndiaOverviewProps {
+  onOpenInSimulator: (label: string, payload: SimulatePayload) => void;
+}
+
+export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
+  onOpenInSimulator,
+}) => {
+  const [hubs, setHubs] = useState<HubSummary[]>([]);
+  const [selectedLoc, setSelectedLoc] = useState<LocationOverviewResponse | null>(
+    null
+  );
+  const [loadingHubs, setLoadingHubs] = useState<boolean>(true);
+  const [loadingLoc, setLoadingLoc] = useState<boolean>(true);
+  const [locError, setLocError] = useState<string | null>(null);
+
+  const [mapCenter, setMapCenter] = useState<[number, number]>([
+    BHUBANESWAR.lat,
+    BHUBANESWAR.lon,
+  ]);
+  const [mapZoom, setMapZoom] = useState<number>(5);
+  const [customPin, setCustomPin] = useState<{ lat: number; lon: number } | null>(
+    null
+  );
+
+  // Search autocomplete state (debounced 300ms)
+  const [query, setQuery] = useState<string>("");
+  const [searchResults, setSearchResults] = useState<LocationSearchItem[]>([]);
+  const [searching, setSearching] = useState<boolean>(false);
+  const [dropdownOpen, setDropdownOpen] = useState<boolean>(false);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onDocClick = (event: MouseEvent) => {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(event.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const loadLocation = useCallback(
+    async (params: {
+      lat: number;
+      lon: number;
+      name?: string;
+      district?: string | null;
+      state?: string | null;
+      zoom?: number;
+      isCustomPin?: boolean;
+    }) => {
+      setLoadingLoc(true);
+      setLocError(null);
+      setMapCenter([params.lat, params.lon]);
+      if (params.zoom) setMapZoom(params.zoom);
+      if (params.isCustomPin) {
+        setCustomPin({ lat: params.lat, lon: params.lon });
+      } else {
+        setCustomPin(null);
+      }
+
+      try {
+        const data = await apiClient.getLocationOverview({
+          lat: params.lat,
+          lon: params.lon,
+          name: params.name,
+          district: params.district,
+          state: params.state,
+        });
+        setSelectedLoc(data);
+      } catch (err) {
+        setLocError(
+          err instanceof Error ? err.message : "Failed to load location data"
+        );
+      } finally {
+        setLoadingLoc(false);
+      }
+    },
+    []
+  );
+
+  // Initial load: hubs + Bhubaneswar default
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .getLiveHubs()
+      .then((data) => {
+        if (active) setHubs(data);
+      })
+      .catch(() => {
+        // Hub markers stay empty on failure; drawer handles error messaging
+      })
+      .finally(() => {
+        if (active) setLoadingHubs(false);
+      });
+
+    loadLocation({
+      lat: BHUBANESWAR.lat,
+      lon: BHUBANESWAR.lon,
+      name: BHUBANESWAR.name,
+      district: BHUBANESWAR.district,
+      state: BHUBANESWAR.state,
+      zoom: 5,
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [loadLocation]);
+
+  // 300ms debounced universal Indian locality search
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      try {
+        const results = await apiClient.searchLocations(trimmed);
+        setSearchResults(results);
+        setDropdownOpen(true);
+      } catch {
+        setSearchResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const handleSelectSearchResult = (item: LocationSearchItem) => {
+    setDropdownOpen(false);
+    setQuery(
+      [item.name, item.district, item.state].filter(Boolean).join(", ")
+    );
+    loadLocation({
+      lat: item.lat,
+      lon: item.lon,
+      name: item.name,
+      district: item.district,
+      state: item.state,
+      zoom: 8,
+      isCustomPin: true,
+    });
+  };
+
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      setLocError("Geolocation is not supported by your browser.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        loadLocation({
+          lat: latitude,
+          lon: longitude,
+          name: "My Current Location",
+          zoom: 8,
+          isCustomPin: true,
+        });
+      },
+      () => {
+        setLocError("Unable to retrieve your location. Check browser permissions.");
+      }
+    );
+  };
+
+  const handleResetBhubaneswar = () => {
+    setQuery("");
+    setDropdownOpen(false);
+    loadLocation({
+      lat: BHUBANESWAR.lat,
+      lon: BHUBANESWAR.lon,
+      name: BHUBANESWAR.name,
+      district: BHUBANESWAR.district,
+      state: BHUBANESWAR.state,
+      zoom: 6,
+    });
+  };
+
+  const handleOpenSimulator = () => {
+    if (!selectedLoc) return;
+    const now = new Date();
+    const jsDay = now.getDay();
+    const pyDayOfWeek = jsDay === 0 ? 6 : jsDay - 1;
+    onOpenInSimulator(selectedLoc.location.name, {
+      pm25: selectedLoc.current.pollutants.pm25,
+      pm10: selectedLoc.current.pollutants.pm10,
+      no2: selectedLoc.current.pollutants.no2,
+      so2: selectedLoc.current.pollutants.so2,
+      co: selectedLoc.current.pollutants.co,
+      o3: selectedLoc.current.pollutants.o3,
+      temp_c: selectedLoc.current.weather.temp_c,
+      humidity_pct: selectedLoc.current.weather.humidity_pct,
+      wind_speed_kmh: selectedLoc.current.weather.wind_speed_kmh,
+      pressure_hpa: selectedLoc.current.weather.pressure_hpa,
+      precip_mm: selectedLoc.current.weather.precip_mm,
+      month: now.getMonth() + 1,
+      day_of_week: pyDayOfWeek,
+    });
+  };
+
+  const seasonalChartData =
+    selectedLoc?.monthly_seasonal_profile.map((pt) => ({
+      name: MONTH_NAMES[pt.month - 1] || `M${pt.month}`,
+      avg_aqi: pt.avg_aqi,
+    })) || [];
+
+  const forecastChartData =
+    selectedLoc?.forecast_5d.map((d) => ({
+      date: d.date.slice(5),
+      predicted_aqi: d.predicted_aqi,
+      temp_c: d.temp_c,
+    })) || [];
+
+  const currentMeta = selectedLoc
+    ? getCpcbMeta(selectedLoc.current.aqi)
+    : null;
+
+  return (
+    <div className="space-y-4">
+      {/* Top Control Bar */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
+        <div ref={searchBoxRef} className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={query}
+            onFocus={() => {
+              if (searchResults.length > 0) setDropdownOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setDropdownOpen(false);
+            }}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search any Indian city, district, village, or PIN code (e.g., Bhubaneswar, Jajpur, Puri, 751001)..."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          />
+          {searching && (
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
+              Searching...
+            </span>
+          )}
+          {dropdownOpen && searchResults.length > 0 && (
+            <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
+              {searchResults.map((item, idx) => (
+                <button
+                  key={`${item.name}-${item.lat}-${idx}`}
+                  type="button"
+                  onClick={() => handleSelectSearchResult(item)}
+                  className="flex w-full items-center justify-between border-b border-slate-100 px-4 py-2.5 text-left text-sm transition hover:bg-slate-50 last:border-none"
+                >
+                  <div>
+                    <div className="font-medium text-slate-900">{item.name}</div>
+                    <div className="text-xs text-slate-500">
+                      {[item.district, item.state].filter(Boolean).join(", ") ||
+                        "India"}
+                      {item.postcode ? ` · PIN ${item.postcode}` : ""}
+                    </div>
+                  </div>
+                  <span className="text-xs text-slate-400">
+                    {item.lat.toFixed(2)}, {item.lon.toFixed(2)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleUseMyLocation}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 transition hover:border-cyan-500/60 hover:bg-cyan-50/40 hover:text-cyan-700"
+          >
+            <LocateFixed className="h-4 w-4 text-cyan-600" />
+            Use My Location
+          </button>
+          <button
+            type="button"
+            onClick={handleResetBhubaneswar}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset to Bhubaneswar
+          </button>
+        </div>
+      </div>
+
+      {/* 65% Map / 35% Locality Intelligence Drawer */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="relative h-[540px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-8 lg:h-[680px]">
+          <MapContainer
+            center={[BHUBANESWAR.lat, BHUBANESWAR.lon]}
+            zoom={5}
+            className="h-full w-full"
+            scrollWheelZoom={true}
+          >
+            <TileLayer
+              attribution='&copy; <a href="https://carto.com/">CARTO</a>'
+              url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+            />
+            <MapController
+              center={mapCenter}
+              zoom={mapZoom}
+              onMapClick={(lat, lon) =>
+                loadLocation({
+                  lat,
+                  lon,
+                  zoom: Math.max(mapZoom, 7),
+                  isCustomPin: true,
+                })
+              }
+            />
+
+            {hubs.map((hub) => {
+              const isSelected =
+                !customPin &&
+                selectedLoc?.nearest_cpcb_city === hub.city &&
+                selectedLoc?.coverage_mode === "monitored_hub";
+              return (
+                <CircleMarker
+                  key={hub.city}
+                  center={[hub.lat, hub.lon]}
+                  radius={hub.is_default || isSelected ? 10 : 7}
+                  pathOptions={{
+                    color: isSelected ? "#0F172A" : "#FFFFFF",
+                    fillColor: hub.color,
+                    fillOpacity: 0.92,
+                    weight: isSelected ? 2.5 : 1.8,
+                  }}
+                  eventHandlers={{
+                    click: (e) => {
+                      e.originalEvent.stopPropagation();
+                      loadLocation({
+                        lat: hub.lat,
+                        lon: hub.lon,
+                        name: hub.city,
+                        zoom: 7,
+                      });
+                    },
+                  }}
+                >
+                  <LeafletTooltip direction="top" offset={[0, -6]}>
+                    <div className="text-xs font-semibold">
+                      {hub.city} {hub.is_default ? "(Default)" : ""}
+                    </div>
+                    <div className="text-[11px]">
+                      AQI {Math.round(hub.current_aqi)} · {hub.cpcb_category}
+                    </div>
+                  </LeafletTooltip>
+                </CircleMarker>
+              );
+            })}
+
+            {customPin && (
+              <CircleMarker
+                center={[customPin.lat, customPin.lon]}
+                radius={11}
+                pathOptions={{
+                  color: "#0284C7",
+                  fillColor: selectedLoc
+                    ? getCpcbMeta(selectedLoc.current.aqi).color
+                    : "#0284C7",
+                  fillOpacity: 0.92,
+                  weight: 3,
+                }}
+              >
+                <LeafletTooltip permanent direction="top" offset={[0, -8]}>
+                  <span className="text-xs font-semibold">
+                    {selectedLoc?.location.name || "Selected Locality"}
+                  </span>
+                </LeafletTooltip>
+              </CircleMarker>
+            )}
+          </MapContainer>
+
+          <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-xs text-slate-700 shadow-sm backdrop-blur">
+            <Compass className="h-3.5 w-3.5 text-emerald-600" />
+            <span>
+              {loadingHubs
+                ? "Loading live CPCB hubs..."
+                : `${hubs.length} CPCB Hubs live · Click anywhere in India to evaluate rural/district AQI`}
+            </span>
+          </div>
+        </div>
+
+        {/* Locality Intelligence Drawer */}
+        <aside className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4 lg:h-[680px] lg:overflow-y-auto">
+          {loadingLoc && !selectedLoc ? (
+            <div className="flex h-full items-center justify-center text-sm text-slate-500">
+              Analyzing Copernicus CAMS &amp; LightGBM inference...
+            </div>
+          ) : locError ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              {locError}
+            </div>
+          ) : selectedLoc && currentMeta ? (
+            <div className="space-y-4">
+              {/* Header + Coverage Transparency Pill */}
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-slate-900">
+                      <MapPin className="h-4 w-4 text-emerald-600" />
+                      <h2 className="text-lg font-bold leading-tight">
+                        {selectedLoc.location.name}
+                      </h2>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {[
+                        selectedLoc.location.district,
+                        selectedLoc.location.state,
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "India"}{" "}
+                      · {selectedLoc.location.lat.toFixed(2)}°N,{" "}
+                      {selectedLoc.location.lon.toFixed(2)}°E
+                    </p>
+                  </div>
+                  {loadingLoc && (
+                    <span className="text-[11px] font-medium text-emerald-600">
+                      Updating...
+                    </span>
+                  )}
+                </div>
+
+                <div className="group relative inline-flex items-center gap-1.5">
+                  {selectedLoc.coverage_mode === "monitored_hub" ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+                      Monitored Hub · {selectedLoc.nearest_cpcb_city}
+                      <Info className="h-3 w-3 opacity-80" />
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-medium text-cyan-700">
+                      Rural / District Grid · {selectedLoc.distance_km} km from{" "}
+                      {selectedLoc.nearest_cpcb_city}
+                      <Info className="h-3 w-3 opacity-80" />
+                    </span>
+                  )}
+                  <div className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-72 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600 shadow-lg group-hover:block">
+                    Evaluated using live Copernicus CAMS atmospheric-weather
+                    grids and city-agnostic LightGBM/XGBoost ML inference.
+                    Seasonal baselines use{" "}
+                    {selectedLoc.coverage_mode === "monitored_hub"
+                      ? "local hub averages."
+                      : "3-nearest-hub IDW interpolation."}
+                  </div>
+                </div>
+              </div>
+
+              {/* Hero AQI Card */}
+              <div
+                className="rounded-xl border p-4"
+                style={{
+                  borderColor: currentMeta.borderTint,
+                  backgroundColor: currentMeta.bgTint,
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                      Current Estimated AQI
+                    </div>
+                    <div
+                      className="mt-1 text-4xl font-extrabold tracking-tight"
+                      style={{ color: currentMeta.textColor }}
+                    >
+                      {Math.round(selectedLoc.current.aqi)}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <AqiBadge
+                      aqi={selectedLoc.current.aqi}
+                      category={selectedLoc.current.cpcb_category}
+                      size="md"
+                    />
+                    <div className="mt-2 text-xs text-slate-600">
+                      Dominant:{" "}
+                      <span className="font-semibold text-slate-900">
+                        {selectedLoc.current.dominant_pollutant}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-slate-700">
+                  {selectedLoc.current.advisory}
+                </p>
+              </div>
+
+              {/* 6-Pollutant + Weather Mini Grid */}
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  {
+                    label: "PM2.5",
+                    val: `${selectedLoc.current.pollutants.pm25}`,
+                    unit: "µg/m³",
+                  },
+                  {
+                    label: "PM10",
+                    val: `${selectedLoc.current.pollutants.pm10}`,
+                    unit: "µg/m³",
+                  },
+                  {
+                    label: "NO₂",
+                    val: `${selectedLoc.current.pollutants.no2}`,
+                    unit: "µg/m³",
+                  },
+                  {
+                    label: "SO₂",
+                    val: `${selectedLoc.current.pollutants.so2}`,
+                    unit: "µg/m³",
+                  },
+                  {
+                    label: "CO",
+                    val: `${selectedLoc.current.pollutants.co}`,
+                    unit: "mg/m³",
+                  },
+                  {
+                    label: "O₃",
+                    val: `${selectedLoc.current.pollutants.o3}`,
+                    unit: "µg/m³",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+                  >
+                    <div className="text-[10px] font-medium text-slate-500">
+                      {item.label}
+                    </div>
+                    <div className="mt-0.5 text-sm font-bold text-slate-900">
+                      {item.val}{" "}
+                      <span className="text-[10px] font-normal text-slate-500">
+                        {item.unit}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                <span className="inline-flex items-center gap-1">
+                  <Thermometer className="h-3.5 w-3.5 text-amber-500" />
+                  {selectedLoc.current.weather.temp_c}°C
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Droplets className="h-3.5 w-3.5 text-cyan-600" />
+                  {selectedLoc.current.weather.humidity_pct}% RH
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Wind className="h-3.5 w-3.5 text-emerald-600" />
+                  {selectedLoc.current.weather.wind_speed_kmh} km/h
+                </span>
+              </div>
+
+              {/* 5-Day ML Forecast Chart */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-slate-800">
+                    5-Day Recursive XGBoost Forecast
+                  </h3>
+                  <span className="text-[10px] text-slate-500">
+                    Zero same-day leakage
+                  </span>
+                </div>
+                <div className="h-32 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={forecastChartData}>
+                      <defs>
+                        <linearGradient id="aqiGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#059669" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fill: "#64748B", fontSize: 10 }}
+                      />
+                      <YAxis
+                        tick={{ fill: "#64748B", fontSize: 10 }}
+                        width={32}
+                      />
+                      <ReferenceLine y={100} stroke="#84CC16" strokeDasharray="3 3" />
+                      <ReferenceLine y={200} stroke="#EAB308" strokeDasharray="3 3" />
+                      <RechartsTooltip
+                        contentStyle={{
+                          backgroundColor: "#FFFFFF",
+                          borderColor: "#E2E8F0",
+                          color: "#0F172A",
+                          fontSize: "11px",
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="predicted_aqi"
+                        name="Forecast AQI"
+                        stroke="#059669"
+                        strokeWidth={2}
+                        fill="url(#aqiGrad)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* 12-Month Seasonal Pattern Sparkline */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-slate-800">
+                    12-Month Seasonal Pattern
+                  </h3>
+                  <span className="text-[10px] text-slate-500">
+                    {selectedLoc.coverage_mode === "monitored_hub"
+                      ? "Historical Hub Profile"
+                      : "IDW Regional Seasonal Estimate"}
+                  </span>
+                </div>
+                <div className="h-24 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={seasonalChartData}>
+                      <XAxis
+                        dataKey="name"
+                        tick={{ fill: "#64748B", fontSize: 9 }}
+                      />
+                      <YAxis hide domain={[0, "dataMax + 30"]} />
+                      <RechartsTooltip
+                        contentStyle={{
+                          backgroundColor: "#FFFFFF",
+                          borderColor: "#E2E8F0",
+                          color: "#0F172A",
+                          fontSize: "11px",
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="avg_aqi"
+                        name="Monthly Avg AQI"
+                        stroke="#0284C7"
+                        strokeWidth={1.8}
+                        fill="#0284C7"
+                        fillOpacity={0.14}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Handoff Button */}
+              <button
+                type="button"
+                onClick={handleOpenSimulator}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+              >
+                Open in What-If Simulator
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+};

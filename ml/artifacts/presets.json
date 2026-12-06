@@ -1,0 +1,281 @@
+{
+  "default_city": "Bhubaneswar",
+  "hubs": [
+    {
+      "city": "Bhubaneswar",
+      "state": "Odisha",
+      "lat": 20.2961,
+      "lon": 85.8245,
+      "is_default": true,
+      "is_historical_hub": false
+    },
+    {
+      "city": "Ahmedabad",
+      "lat": 23.0225,
+      "lon": 72.5714,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Aizawl",
+      "lat": 23.7271,
+      "lon": 92.7176,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Amaravati",
+      "lat": 16.5062,
+      "lon": 80.648,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Amritsar",
+      "lat": 31.634,
+      "lon": 74.8723,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Bengaluru",
+      "lat": 12.9716,
+      "lon": 77.5946,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Bhopal",
+      "lat": 23.2599,
+      "lon": 77.4126,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Brajrajnagar",
+      "lat": 21.8167,
+      "lon": 83.9167,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Chandigarh",
+      "lat": 30.7333,
+      "lon": 76.7794,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Chennai",
+      "lat": 13.0827,
+      "lon": 80.2707,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Coimbatore",
+      "lat": 11.0168,
+      "lon": 76.9558,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Delhi",
+      "lat": 28.6139,
+      "lon": 77.209,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Ernakulam",
+      "lat": 9.9816,
+      "lon": 76.2999,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Gurugram",
+      "lat": 28.4595,
+      "lon": 77.0266,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Guwahati",
+      "lat": 26.1445,
+      "lon": 91.7362,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Hyderabad",
+      "lat": 17.385,
+      "lon": 78.4867,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Jaipur",
+      "lat": 26.9124,
+      "lon": 75.7873,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Jorapokhar",
+      "lat": 23.7024,
+      "lon": 86.4136,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Kochi",
+      "lat": 9.9312,
+      "lon": 76.2673,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Kolkata",
+      "lat": 22.5726,
+      "lon": 88.3639,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Lucknow",
+      "lat": 26.8467,
+      "lon": 80.9462,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Mumbai",
+      "lat": 19.076,
+      "lon": 72.8777,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Patna",
+      "lat": 25.5941,
+      "lon": 85.1376,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Shillong",
+      "lat": 25.5788,
+      "lon": 91.8933,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Talcher",
+      "lat": 20.9501,
+      "lon": 85.2168,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Thiruvananthapuram",
+      "lat": 8.5241,
+      "lon": 76.9366,
+      "is_default": false,
+      "is_historical_hub": true
+    },
+    {
+      "city": "Visakhapatnam",
+      "lat": 17.6868,
+      "lon": 83.2185,
+      "is_default": false,
+      "is_historical_hub": true
+    }
+  ],
+  "simulator_presets": [
+    {
+      "id": "bhubaneswar_default",
+      "label": "Bhubaneswar (Typical Humid Day)",
+      "city": "Bhubaneswar",
+      "is_default": true,
+      "payload": {
+        "pm25": 42.0,
+        "pm10": 88.0,
+        "no2": 26.0,
+        "so2": 11.0,
+        "co": 0.78,
+        "o3": 36.0,
+        "temp_c": 31.5,
+        "humidity_pct": 72.0,
+        "wind_speed_kmh": 11.5,
+        "pressure_hpa": 1008.0,
+        "precip_mm": 0.0,
+        "month": 5,
+        "day_of_week": 2
+      }
+    },
+    {
+      "id": "delhi_winter_smog",
+      "label": "Delhi (Peak Winter Smog)",
+      "city": "Delhi",
+      "is_default": false,
+      "payload": {
+        "pm25": 245.0,
+        "pm10": 385.0,
+        "no2": 78.0,
+        "so2": 24.0,
+        "co": 2.45,
+        "o3": 42.0,
+        "temp_c": 14.0,
+        "humidity_pct": 78.0,
+        "wind_speed_kmh": 4.2,
+        "pressure_hpa": 1018.0,
+        "precip_mm": 0.0,
+        "month": 12,
+        "day_of_week": 1
+      }
+    },
+    {
+      "id": "mumbai_coastal_monsoon",
+      "label": "Mumbai (Coastal Monsoon)",
+      "city": "Mumbai",
+      "is_default": false,
+      "payload": {
+        "pm25": 24.0,
+        "pm10": 52.0,
+        "no2": 19.0,
+        "so2": 9.0,
+        "co": 0.55,
+        "o3": 22.0,
+        "temp_c": 27.5,
+        "humidity_pct": 88.0,
+        "wind_speed_kmh": 21.0,
+        "pressure_hpa": 1004.0,
+        "precip_mm": 24.5,
+        "month": 7,
+        "day_of_week": 3
+      }
+    },
+    {
+      "id": "patna_post_diwali",
+      "label": "Patna (Post-Diwali Spike)",
+      "city": "Patna",
+      "is_default": false,
+      "payload": {
+        "pm25": 182.0,
+        "pm10": 295.0,
+        "no2": 58.0,
+        "so2": 18.0,
+        "co": 1.85,
+        "o3": 46.0,
+        "temp_c": 21.0,
+        "humidity_pct": 66.0,
+        "wind_speed_kmh": 5.5,
+        "pressure_hpa": 1014.0,
+        "precip_mm": 0.0,
+        "month": 11,
+        "day_of_week": 5
+      }
+    }
+  ]
+}

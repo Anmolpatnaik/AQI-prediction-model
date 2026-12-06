@@ -1,0 +1,1669 @@
+{
+  "columns": [
+    "PM2.5",
+    "PM10",
+    "NO2",
+    "SO2",
+    "CO",
+    "O3",
+    "AQI",
+    "temp_c",
+    "humidity_pct",
+    "wind_speed_kmh",
+    "pressure_hpa",
+    "precip_mm"
+  ],
+  "raw": {
+    "total_rows": 29531,
+    "duplicate_rows": 0,
+    "overall_missing_pct": 9.58,
+    "missing_pct_by_col": {
+      "PM2.5": 15.57,
+      "PM10": 37.72,
+      "NO2": 12.14,
+      "SO2": 13.05,
+      "CO": 6.97,
+      "O3": 13.62,
+      "AQI": 15.85,
+      "temp_c": 0.0,
+      "humidity_pct": 0.0,
+      "wind_speed_kmh": 0.0,
+      "pressure_hpa": 0.0,
+      "precip_mm": 0.0
+    },
+    "outlier_count": 4846
+  },
+  "cleaned": {
+    "total_rows": 24850,
+    "duplicate_rows": 0,
+    "overall_missing_pct": 0.0,
+    "missing_pct_by_col": {
+      "PM2.5": 0.0,
+      "PM10": 0.0,
+      "NO2": 0.0,
+      "SO2": 0.0,
+      "CO": 0.0,
+      "O3": 0.0,
+      "AQI": 0.0,
+      "temp_c": 0.0,
+      "humidity_pct": 0.0,
+      "wind_speed_kmh": 0.0,
+      "pressure_hpa": 0.0,
+      "precip_mm": 0.0
+    },
+    "outlier_count": 4874,
+    "spikes_capped": 114
+  },
+  "hygiene_impact": {
+    "raw_rmse": 45.308,
+    "cleaned_rmse": 29.271,
+    "rmse_gain": 16.037,
+    "rmse_gain_pct": 35.4,
+    "raw_r2": 0.8207,
+    "cleaned_r2": 0.9252
+  },
+  "correlations": {
+    "features": [
+      "PM2.5",
+      "PM10",
+      "NO2",
+      "SO2",
+      "CO",
+      "O3",
+      "AQI",
+      "temp_c",
+      "humidity_pct",
+      "wind_speed_kmh",
+      "pressure_hpa",
+      "precip_mm"
+    ],
+    "matrix": [
+      [
+        1.0,
+        0.601,
+        0.366,
+        0.131,
+        0.092,
+        0.164,
+        0.693,
+        -0.341,
+        -0.204,
+        -0.247,
+        0.206,
+        -0.198
+      ],
+      [
+        0.601,
+        1.0,
+        0.371,
+        0.196,
+        0.05,
+        0.204,
+        0.548,
+        -0.256,
+        -0.304,
+        -0.231,
+        0.126,
+        -0.214
+      ],
+      [
+        0.366,
+        0.371,
+        1.0,
+        0.413,
+        0.368,
+        0.293,
+        0.538,
+        -0.158,
+        -0.231,
+        -0.101,
+        0.083,
+        -0.134
+      ],
+      [
+        0.131,
+        0.196,
+        0.413,
+        1.0,
+        0.501,
+        0.164,
+        0.482,
+        0.002,
+        -0.182,
+        -0.083,
+        0.215,
+        -0.054
+      ],
+      [
+        0.092,
+        0.05,
+        0.368,
+        0.501,
+        1.0,
+        0.036,
+        0.623,
+        0.004,
+        -0.117,
+        -0.028,
+        0.116,
+        -0.023
+      ],
+      [
+        0.164,
+        0.204,
+        0.293,
+        0.164,
+        0.036,
+        1.0,
+        0.202,
+        0.06,
+        -0.351,
+        -0.047,
+        0.032,
+        -0.165
+      ],
+      [
+        0.693,
+        0.548,
+        0.538,
+        0.482,
+        0.623,
+        0.202,
+        1.0,
+        -0.219,
+        -0.288,
+        -0.192,
+        0.255,
+        -0.169
+      ],
+      [
+        -0.341,
+        -0.256,
+        -0.158,
+        0.002,
+        0.004,
+        0.06,
+        -0.219,
+        1.0,
+        -0.244,
+        0.206,
+        0.092,
+        0.028
+      ],
+      [
+        -0.204,
+        -0.304,
+        -0.231,
+        -0.182,
+        -0.117,
+        -0.351,
+        -0.288,
+        -0.244,
+        1.0,
+        0.006,
+        0.11,
+        0.39
+      ],
+      [
+        -0.247,
+        -0.231,
+        -0.101,
+        -0.083,
+        -0.028,
+        -0.047,
+        -0.192,
+        0.206,
+        0.006,
+        1.0,
+        -0.078,
+        0.118
+      ],
+      [
+        0.206,
+        0.126,
+        0.083,
+        0.215,
+        0.116,
+        0.032,
+        0.255,
+        0.092,
+        0.11,
+        -0.078,
+        1.0,
+        -0.012
+      ],
+      [
+        -0.198,
+        -0.214,
+        -0.134,
+        -0.054,
+        -0.023,
+        -0.165,
+        -0.169,
+        0.028,
+        0.39,
+        0.118,
+        -0.012,
+        1.0
+      ]
+    ]
+  },
+  "lockdown_comparison": {
+    "overall_2019_avg": 155.1,
+    "overall_2020_avg": 94.7,
+    "by_city": [
+      {
+        "city": "Ahmedabad",
+        "aqi_2019": 536.5,
+        "aqi_2020": 175.1,
+        "drop_pct": 67.4
+      },
+      {
+        "city": "Delhi",
+        "aqi_2019": 217.5,
+        "aqi_2020": 132.7,
+        "drop_pct": 39.0
+      },
+      {
+        "city": "Lucknow",
+        "aqi_2019": 206.4,
+        "aqi_2020": 120.1,
+        "drop_pct": 41.8
+      },
+      {
+        "city": "Gurugram",
+        "aqi_2019": 194.3,
+        "aqi_2020": 126.8,
+        "drop_pct": 34.7
+      },
+      {
+        "city": "Patna",
+        "aqi_2019": 178.9,
+        "aqi_2020": 142.8,
+        "drop_pct": 20.2
+      },
+      {
+        "city": "Brajrajnagar",
+        "aqi_2019": 166.6,
+        "aqi_2020": 131.2,
+        "drop_pct": 21.2
+      },
+      {
+        "city": "Talcher",
+        "aqi_2019": 149.4,
+        "aqi_2020": 117.3,
+        "drop_pct": 21.5
+      },
+      {
+        "city": "Guwahati",
+        "aqi_2019": 148.0,
+        "aqi_2020": 124.8,
+        "drop_pct": 15.7
+      },
+      {
+        "city": "Jaipur",
+        "aqi_2019": 133.1,
+        "aqi_2020": 100.3,
+        "drop_pct": 24.6
+      },
+      {
+        "city": "Jorapokhar",
+        "aqi_2019": 132.3,
+        "aqi_2020": 134.3,
+        "drop_pct": -1.5
+      }
+    ]
+  },
+  "city_seasonal_profiles": {
+    "Ahmedabad": [
+      {
+        "month": 1,
+        "avg_aqi": 530.6
+      },
+      {
+        "month": 2,
+        "avg_aqi": 577.0
+      },
+      {
+        "month": 3,
+        "avg_aqi": 500.3
+      },
+      {
+        "month": 4,
+        "avg_aqi": 394.0
+      },
+      {
+        "month": 5,
+        "avg_aqi": 275.8
+      },
+      {
+        "month": 6,
+        "avg_aqi": 285.0
+      },
+      {
+        "month": 7,
+        "avg_aqi": 357.4
+      },
+      {
+        "month": 8,
+        "avg_aqi": 382.6
+      },
+      {
+        "month": 9,
+        "avg_aqi": 377.0
+      },
+      {
+        "month": 10,
+        "avg_aqi": 499.3
+      },
+      {
+        "month": 11,
+        "avg_aqi": 619.4
+      },
+      {
+        "month": 12,
+        "avg_aqi": 428.3
+      }
+    ],
+    "Aizawl": [
+      {
+        "month": 1,
+        "avg_aqi": 34.8
+      },
+      {
+        "month": 2,
+        "avg_aqi": 34.8
+      },
+      {
+        "month": 3,
+        "avg_aqi": 65.3
+      },
+      {
+        "month": 4,
+        "avg_aqi": 39.2
+      },
+      {
+        "month": 5,
+        "avg_aqi": 24.2
+      },
+      {
+        "month": 6,
+        "avg_aqi": 20.9
+      },
+      {
+        "month": 7,
+        "avg_aqi": 20.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 34.8
+      },
+      {
+        "month": 9,
+        "avg_aqi": 34.8
+      },
+      {
+        "month": 10,
+        "avg_aqi": 34.8
+      },
+      {
+        "month": 11,
+        "avg_aqi": 34.8
+      },
+      {
+        "month": 12,
+        "avg_aqi": 34.8
+      }
+    ],
+    "Amaravati": [
+      {
+        "month": 1,
+        "avg_aqi": 159.7
+      },
+      {
+        "month": 2,
+        "avg_aqi": 95.9
+      },
+      {
+        "month": 3,
+        "avg_aqi": 70.8
+      },
+      {
+        "month": 4,
+        "avg_aqi": 59.4
+      },
+      {
+        "month": 5,
+        "avg_aqi": 85.0
+      },
+      {
+        "month": 6,
+        "avg_aqi": 68.1
+      },
+      {
+        "month": 7,
+        "avg_aqi": 57.7
+      },
+      {
+        "month": 8,
+        "avg_aqi": 60.9
+      },
+      {
+        "month": 9,
+        "avg_aqi": 80.8
+      },
+      {
+        "month": 10,
+        "avg_aqi": 79.3
+      },
+      {
+        "month": 11,
+        "avg_aqi": 123.1
+      },
+      {
+        "month": 12,
+        "avg_aqi": 160.5
+      }
+    ],
+    "Amritsar": [
+      {
+        "month": 1,
+        "avg_aqi": 119.8
+      },
+      {
+        "month": 2,
+        "avg_aqi": 116.7
+      },
+      {
+        "month": 3,
+        "avg_aqi": 93.8
+      },
+      {
+        "month": 4,
+        "avg_aqi": 87.8
+      },
+      {
+        "month": 5,
+        "avg_aqi": 114.6
+      },
+      {
+        "month": 6,
+        "avg_aqi": 127.5
+      },
+      {
+        "month": 7,
+        "avg_aqi": 79.8
+      },
+      {
+        "month": 8,
+        "avg_aqi": 74.9
+      },
+      {
+        "month": 9,
+        "avg_aqi": 96.6
+      },
+      {
+        "month": 10,
+        "avg_aqi": 169.6
+      },
+      {
+        "month": 11,
+        "avg_aqi": 206.8
+      },
+      {
+        "month": 12,
+        "avg_aqi": 161.6
+      }
+    ],
+    "Bengaluru": [
+      {
+        "month": 1,
+        "avg_aqi": 111.7
+      },
+      {
+        "month": 2,
+        "avg_aqi": 109.5
+      },
+      {
+        "month": 3,
+        "avg_aqi": 108.3
+      },
+      {
+        "month": 4,
+        "avg_aqi": 101.2
+      },
+      {
+        "month": 5,
+        "avg_aqi": 84.7
+      },
+      {
+        "month": 6,
+        "avg_aqi": 71.8
+      },
+      {
+        "month": 7,
+        "avg_aqi": 94.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 81.7
+      },
+      {
+        "month": 9,
+        "avg_aqi": 78.5
+      },
+      {
+        "month": 10,
+        "avg_aqi": 97.5
+      },
+      {
+        "month": 11,
+        "avg_aqi": 94.5
+      },
+      {
+        "month": 12,
+        "avg_aqi": 102.1
+      }
+    ],
+    "Bhopal": [
+      {
+        "month": 1,
+        "avg_aqi": 160.5
+      },
+      {
+        "month": 2,
+        "avg_aqi": 128.6
+      },
+      {
+        "month": 3,
+        "avg_aqi": 109.7
+      },
+      {
+        "month": 4,
+        "avg_aqi": 113.8
+      },
+      {
+        "month": 5,
+        "avg_aqi": 104.5
+      },
+      {
+        "month": 6,
+        "avg_aqi": 71.7
+      },
+      {
+        "month": 7,
+        "avg_aqi": 69.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 132.8
+      },
+      {
+        "month": 9,
+        "avg_aqi": 73.8
+      },
+      {
+        "month": 10,
+        "avg_aqi": 135.3
+      },
+      {
+        "month": 11,
+        "avg_aqi": 205.6
+      },
+      {
+        "month": 12,
+        "avg_aqi": 185.5
+      }
+    ],
+    "Brajrajnagar": [
+      {
+        "month": 1,
+        "avg_aqi": 211.3
+      },
+      {
+        "month": 2,
+        "avg_aqi": 190.0
+      },
+      {
+        "month": 3,
+        "avg_aqi": 202.7
+      },
+      {
+        "month": 4,
+        "avg_aqi": 152.5
+      },
+      {
+        "month": 5,
+        "avg_aqi": 127.4
+      },
+      {
+        "month": 6,
+        "avg_aqi": 110.6
+      },
+      {
+        "month": 7,
+        "avg_aqi": 90.4
+      },
+      {
+        "month": 8,
+        "avg_aqi": 84.1
+      },
+      {
+        "month": 9,
+        "avg_aqi": 95.0
+      },
+      {
+        "month": 10,
+        "avg_aqi": 106.6
+      },
+      {
+        "month": 11,
+        "avg_aqi": 169.0
+      },
+      {
+        "month": 12,
+        "avg_aqi": 183.0
+      }
+    ],
+    "Chandigarh": [
+      {
+        "month": 1,
+        "avg_aqi": 94.1
+      },
+      {
+        "month": 2,
+        "avg_aqi": 93.4
+      },
+      {
+        "month": 3,
+        "avg_aqi": 55.4
+      },
+      {
+        "month": 4,
+        "avg_aqi": 44.6
+      },
+      {
+        "month": 5,
+        "avg_aqi": 74.1
+      },
+      {
+        "month": 6,
+        "avg_aqi": 66.5
+      },
+      {
+        "month": 7,
+        "avg_aqi": 66.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 96.5
+      },
+      {
+        "month": 9,
+        "avg_aqi": 85.2
+      },
+      {
+        "month": 10,
+        "avg_aqi": 140.2
+      },
+      {
+        "month": 11,
+        "avg_aqi": 168.5
+      },
+      {
+        "month": 12,
+        "avg_aqi": 139.6
+      }
+    ],
+    "Chennai": [
+      {
+        "month": 1,
+        "avg_aqi": 128.1
+      },
+      {
+        "month": 2,
+        "avg_aqi": 117.6
+      },
+      {
+        "month": 3,
+        "avg_aqi": 117.2
+      },
+      {
+        "month": 4,
+        "avg_aqi": 105.4
+      },
+      {
+        "month": 5,
+        "avg_aqi": 115.3
+      },
+      {
+        "month": 6,
+        "avg_aqi": 107.8
+      },
+      {
+        "month": 7,
+        "avg_aqi": 108.2
+      },
+      {
+        "month": 8,
+        "avg_aqi": 105.2
+      },
+      {
+        "month": 9,
+        "avg_aqi": 118.8
+      },
+      {
+        "month": 10,
+        "avg_aqi": 121.0
+      },
+      {
+        "month": 11,
+        "avg_aqi": 118.9
+      },
+      {
+        "month": 12,
+        "avg_aqi": 112.2
+      }
+    ],
+    "Coimbatore": [
+      {
+        "month": 1,
+        "avg_aqi": 76.4
+      },
+      {
+        "month": 2,
+        "avg_aqi": 84.0
+      },
+      {
+        "month": 3,
+        "avg_aqi": 78.3
+      },
+      {
+        "month": 4,
+        "avg_aqi": 84.8
+      },
+      {
+        "month": 5,
+        "avg_aqi": 57.9
+      },
+      {
+        "month": 6,
+        "avg_aqi": 48.6
+      },
+      {
+        "month": 7,
+        "avg_aqi": 67.5
+      },
+      {
+        "month": 8,
+        "avg_aqi": 76.8
+      },
+      {
+        "month": 9,
+        "avg_aqi": 87.7
+      },
+      {
+        "month": 10,
+        "avg_aqi": 94.3
+      },
+      {
+        "month": 11,
+        "avg_aqi": 71.2
+      },
+      {
+        "month": 12,
+        "avg_aqi": 70.7
+      }
+    ],
+    "Delhi": [
+      {
+        "month": 1,
+        "avg_aqi": 360.4
+      },
+      {
+        "month": 2,
+        "avg_aqi": 298.8
+      },
+      {
+        "month": 3,
+        "avg_aqi": 222.6
+      },
+      {
+        "month": 4,
+        "avg_aqi": 248.4
+      },
+      {
+        "month": 5,
+        "avg_aqi": 258.7
+      },
+      {
+        "month": 6,
+        "avg_aqi": 199.4
+      },
+      {
+        "month": 7,
+        "avg_aqi": 137.6
+      },
+      {
+        "month": 8,
+        "avg_aqi": 134.4
+      },
+      {
+        "month": 9,
+        "avg_aqi": 157.4
+      },
+      {
+        "month": 10,
+        "avg_aqi": 312.3
+      },
+      {
+        "month": 11,
+        "avg_aqi": 402.0
+      },
+      {
+        "month": 12,
+        "avg_aqi": 371.2
+      }
+    ],
+    "Ernakulam": [
+      {
+        "month": 1,
+        "avg_aqi": 136.9
+      },
+      {
+        "month": 2,
+        "avg_aqi": 96.2
+      },
+      {
+        "month": 3,
+        "avg_aqi": 84.0
+      },
+      {
+        "month": 4,
+        "avg_aqi": 70.1
+      },
+      {
+        "month": 5,
+        "avg_aqi": 97.2
+      },
+      {
+        "month": 6,
+        "avg_aqi": 103.8
+      },
+      {
+        "month": 7,
+        "avg_aqi": 111.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 92.4
+      },
+      {
+        "month": 9,
+        "avg_aqi": 92.4
+      },
+      {
+        "month": 10,
+        "avg_aqi": 92.4
+      },
+      {
+        "month": 11,
+        "avg_aqi": 92.4
+      },
+      {
+        "month": 12,
+        "avg_aqi": 92.4
+      }
+    ],
+    "Gurugram": [
+      {
+        "month": 1,
+        "avg_aqi": 311.4
+      },
+      {
+        "month": 2,
+        "avg_aqi": 244.9
+      },
+      {
+        "month": 3,
+        "avg_aqi": 187.6
+      },
+      {
+        "month": 4,
+        "avg_aqi": 215.8
+      },
+      {
+        "month": 5,
+        "avg_aqi": 220.1
+      },
+      {
+        "month": 6,
+        "avg_aqi": 224.6
+      },
+      {
+        "month": 7,
+        "avg_aqi": 148.1
+      },
+      {
+        "month": 8,
+        "avg_aqi": 107.1
+      },
+      {
+        "month": 9,
+        "avg_aqi": 119.0
+      },
+      {
+        "month": 10,
+        "avg_aqi": 243.8
+      },
+      {
+        "month": 11,
+        "avg_aqi": 338.9
+      },
+      {
+        "month": 12,
+        "avg_aqi": 313.2
+      }
+    ],
+    "Guwahati": [
+      {
+        "month": 1,
+        "avg_aqi": 291.6
+      },
+      {
+        "month": 2,
+        "avg_aqi": 239.7
+      },
+      {
+        "month": 3,
+        "avg_aqi": 208.5
+      },
+      {
+        "month": 4,
+        "avg_aqi": 116.9
+      },
+      {
+        "month": 5,
+        "avg_aqi": 80.8
+      },
+      {
+        "month": 6,
+        "avg_aqi": 49.6
+      },
+      {
+        "month": 7,
+        "avg_aqi": 74.5
+      },
+      {
+        "month": 8,
+        "avg_aqi": 121.0
+      },
+      {
+        "month": 9,
+        "avg_aqi": 48.2
+      },
+      {
+        "month": 10,
+        "avg_aqi": 99.2
+      },
+      {
+        "month": 11,
+        "avg_aqi": 140.4
+      },
+      {
+        "month": 12,
+        "avg_aqi": 268.9
+      }
+    ],
+    "Hyderabad": [
+      {
+        "month": 1,
+        "avg_aqi": 140.2
+      },
+      {
+        "month": 2,
+        "avg_aqi": 123.7
+      },
+      {
+        "month": 3,
+        "avg_aqi": 110.3
+      },
+      {
+        "month": 4,
+        "avg_aqi": 108.5
+      },
+      {
+        "month": 5,
+        "avg_aqi": 107.1
+      },
+      {
+        "month": 6,
+        "avg_aqi": 91.0
+      },
+      {
+        "month": 7,
+        "avg_aqi": 79.5
+      },
+      {
+        "month": 8,
+        "avg_aqi": 81.6
+      },
+      {
+        "month": 9,
+        "avg_aqi": 88.9
+      },
+      {
+        "month": 10,
+        "avg_aqi": 125.2
+      },
+      {
+        "month": 11,
+        "avg_aqi": 126.7
+      },
+      {
+        "month": 12,
+        "avg_aqi": 129.1
+      }
+    ],
+    "Jaipur": [
+      {
+        "month": 1,
+        "avg_aqi": 151.0
+      },
+      {
+        "month": 2,
+        "avg_aqi": 142.7
+      },
+      {
+        "month": 3,
+        "avg_aqi": 110.6
+      },
+      {
+        "month": 4,
+        "avg_aqi": 131.2
+      },
+      {
+        "month": 5,
+        "avg_aqi": 142.5
+      },
+      {
+        "month": 6,
+        "avg_aqi": 123.5
+      },
+      {
+        "month": 7,
+        "avg_aqi": 93.3
+      },
+      {
+        "month": 8,
+        "avg_aqi": 92.5
+      },
+      {
+        "month": 9,
+        "avg_aqi": 100.2
+      },
+      {
+        "month": 10,
+        "avg_aqi": 166.2
+      },
+      {
+        "month": 11,
+        "avg_aqi": 193.6
+      },
+      {
+        "month": 12,
+        "avg_aqi": 154.4
+      }
+    ],
+    "Jorapokhar": [
+      {
+        "month": 1,
+        "avg_aqi": 216.8
+      },
+      {
+        "month": 2,
+        "avg_aqi": 171.9
+      },
+      {
+        "month": 3,
+        "avg_aqi": 155.2
+      },
+      {
+        "month": 4,
+        "avg_aqi": 124.0
+      },
+      {
+        "month": 5,
+        "avg_aqi": 128.0
+      },
+      {
+        "month": 6,
+        "avg_aqi": 127.7
+      },
+      {
+        "month": 7,
+        "avg_aqi": 88.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 112.6
+      },
+      {
+        "month": 9,
+        "avg_aqi": 84.7
+      },
+      {
+        "month": 10,
+        "avg_aqi": 165.7
+      },
+      {
+        "month": 11,
+        "avg_aqi": 260.3
+      },
+      {
+        "month": 12,
+        "avg_aqi": 241.5
+      }
+    ],
+    "Kochi": [
+      {
+        "month": 1,
+        "avg_aqi": 156.1
+      },
+      {
+        "month": 2,
+        "avg_aqi": 121.1
+      },
+      {
+        "month": 3,
+        "avg_aqi": 129.2
+      },
+      {
+        "month": 4,
+        "avg_aqi": 77.0
+      },
+      {
+        "month": 5,
+        "avg_aqi": 84.7
+      },
+      {
+        "month": 6,
+        "avg_aqi": 93.9
+      },
+      {
+        "month": 7,
+        "avg_aqi": 102.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 104.3
+      },
+      {
+        "month": 9,
+        "avg_aqi": 104.3
+      },
+      {
+        "month": 10,
+        "avg_aqi": 104.3
+      },
+      {
+        "month": 11,
+        "avg_aqi": 104.3
+      },
+      {
+        "month": 12,
+        "avg_aqi": 104.3
+      }
+    ],
+    "Kolkata": [
+      {
+        "month": 1,
+        "avg_aqi": 288.9
+      },
+      {
+        "month": 2,
+        "avg_aqi": 231.3
+      },
+      {
+        "month": 3,
+        "avg_aqi": 140.3
+      },
+      {
+        "month": 4,
+        "avg_aqi": 78.5
+      },
+      {
+        "month": 5,
+        "avg_aqi": 70.9
+      },
+      {
+        "month": 6,
+        "avg_aqi": 62.3
+      },
+      {
+        "month": 7,
+        "avg_aqi": 56.6
+      },
+      {
+        "month": 8,
+        "avg_aqi": 62.2
+      },
+      {
+        "month": 9,
+        "avg_aqi": 64.7
+      },
+      {
+        "month": 10,
+        "avg_aqi": 144.3
+      },
+      {
+        "month": 11,
+        "avg_aqi": 244.3
+      },
+      {
+        "month": 12,
+        "avg_aqi": 273.6
+      }
+    ],
+    "Lucknow": [
+      {
+        "month": 1,
+        "avg_aqi": 331.8
+      },
+      {
+        "month": 2,
+        "avg_aqi": 279.1
+      },
+      {
+        "month": 3,
+        "avg_aqi": 214.1
+      },
+      {
+        "month": 4,
+        "avg_aqi": 185.7
+      },
+      {
+        "month": 5,
+        "avg_aqi": 190.9
+      },
+      {
+        "month": 6,
+        "avg_aqi": 152.9
+      },
+      {
+        "month": 7,
+        "avg_aqi": 101.6
+      },
+      {
+        "month": 8,
+        "avg_aqi": 97.8
+      },
+      {
+        "month": 9,
+        "avg_aqi": 105.3
+      },
+      {
+        "month": 10,
+        "avg_aqi": 242.9
+      },
+      {
+        "month": 11,
+        "avg_aqi": 369.5
+      },
+      {
+        "month": 12,
+        "avg_aqi": 357.7
+      }
+    ],
+    "Mumbai": [
+      {
+        "month": 1,
+        "avg_aqi": 167.1
+      },
+      {
+        "month": 2,
+        "avg_aqi": 154.6
+      },
+      {
+        "month": 3,
+        "avg_aqi": 114.1
+      },
+      {
+        "month": 4,
+        "avg_aqi": 86.2
+      },
+      {
+        "month": 5,
+        "avg_aqi": 77.1
+      },
+      {
+        "month": 6,
+        "avg_aqi": 69.0
+      },
+      {
+        "month": 7,
+        "avg_aqi": 67.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 69.3
+      },
+      {
+        "month": 9,
+        "avg_aqi": 72.7
+      },
+      {
+        "month": 10,
+        "avg_aqi": 107.4
+      },
+      {
+        "month": 11,
+        "avg_aqi": 145.2
+      },
+      {
+        "month": 12,
+        "avg_aqi": 167.7
+      }
+    ],
+    "Patna": [
+      {
+        "month": 1,
+        "avg_aqi": 366.3
+      },
+      {
+        "month": 2,
+        "avg_aqi": 283.8
+      },
+      {
+        "month": 3,
+        "avg_aqi": 228.6
+      },
+      {
+        "month": 4,
+        "avg_aqi": 175.5
+      },
+      {
+        "month": 5,
+        "avg_aqi": 167.0
+      },
+      {
+        "month": 6,
+        "avg_aqi": 127.4
+      },
+      {
+        "month": 7,
+        "avg_aqi": 101.3
+      },
+      {
+        "month": 8,
+        "avg_aqi": 113.0
+      },
+      {
+        "month": 9,
+        "avg_aqi": 125.0
+      },
+      {
+        "month": 10,
+        "avg_aqi": 238.4
+      },
+      {
+        "month": 11,
+        "avg_aqi": 369.6
+      },
+      {
+        "month": 12,
+        "avg_aqi": 396.0
+      }
+    ],
+    "Shillong": [
+      {
+        "month": 1,
+        "avg_aqi": 68.6
+      },
+      {
+        "month": 2,
+        "avg_aqi": 93.6
+      },
+      {
+        "month": 3,
+        "avg_aqi": 67.9
+      },
+      {
+        "month": 4,
+        "avg_aqi": 75.8
+      },
+      {
+        "month": 5,
+        "avg_aqi": 32.5
+      },
+      {
+        "month": 6,
+        "avg_aqi": 32.7
+      },
+      {
+        "month": 7,
+        "avg_aqi": 24.0
+      },
+      {
+        "month": 8,
+        "avg_aqi": 36.0
+      },
+      {
+        "month": 9,
+        "avg_aqi": 40.9
+      },
+      {
+        "month": 10,
+        "avg_aqi": 54.0
+      },
+      {
+        "month": 11,
+        "avg_aqi": 29.1
+      },
+      {
+        "month": 12,
+        "avg_aqi": 53.8
+      }
+    ],
+    "Talcher": [
+      {
+        "month": 1,
+        "avg_aqi": 295.3
+      },
+      {
+        "month": 2,
+        "avg_aqi": 280.4
+      },
+      {
+        "month": 3,
+        "avg_aqi": 198.3
+      },
+      {
+        "month": 4,
+        "avg_aqi": 137.9
+      },
+      {
+        "month": 5,
+        "avg_aqi": 115.6
+      },
+      {
+        "month": 6,
+        "avg_aqi": 105.6
+      },
+      {
+        "month": 7,
+        "avg_aqi": 104.6
+      },
+      {
+        "month": 8,
+        "avg_aqi": 103.8
+      },
+      {
+        "month": 9,
+        "avg_aqi": 56.7
+      },
+      {
+        "month": 10,
+        "avg_aqi": 86.9
+      },
+      {
+        "month": 11,
+        "avg_aqi": 265.2
+      },
+      {
+        "month": 12,
+        "avg_aqi": 258.3
+      }
+    ],
+    "Thiruvananthapuram": [
+      {
+        "month": 1,
+        "avg_aqi": 114.6
+      },
+      {
+        "month": 2,
+        "avg_aqi": 90.7
+      },
+      {
+        "month": 3,
+        "avg_aqi": 83.0
+      },
+      {
+        "month": 4,
+        "avg_aqi": 68.6
+      },
+      {
+        "month": 5,
+        "avg_aqi": 65.2
+      },
+      {
+        "month": 6,
+        "avg_aqi": 49.7
+      },
+      {
+        "month": 7,
+        "avg_aqi": 53.2
+      },
+      {
+        "month": 8,
+        "avg_aqi": 63.5
+      },
+      {
+        "month": 9,
+        "avg_aqi": 59.9
+      },
+      {
+        "month": 10,
+        "avg_aqi": 67.2
+      },
+      {
+        "month": 11,
+        "avg_aqi": 88.3
+      },
+      {
+        "month": 12,
+        "avg_aqi": 103.0
+      }
+    ],
+    "Visakhapatnam": [
+      {
+        "month": 1,
+        "avg_aqi": 187.0
+      },
+      {
+        "month": 2,
+        "avg_aqi": 143.7
+      },
+      {
+        "month": 3,
+        "avg_aqi": 103.9
+      },
+      {
+        "month": 4,
+        "avg_aqi": 79.9
+      },
+      {
+        "month": 5,
+        "avg_aqi": 89.1
+      },
+      {
+        "month": 6,
+        "avg_aqi": 95.8
+      },
+      {
+        "month": 7,
+        "avg_aqi": 94.2
+      },
+      {
+        "month": 8,
+        "avg_aqi": 93.0
+      },
+      {
+        "month": 9,
+        "avg_aqi": 93.7
+      },
+      {
+        "month": 10,
+        "avg_aqi": 116.9
+      },
+      {
+        "month": 11,
+        "avg_aqi": 124.6
+      },
+      {
+        "month": 12,
+        "avg_aqi": 145.1
+      }
+    ],
+    "Bhubaneswar": [
+      {
+        "month": 1,
+        "avg_aqi": 285.4
+      },
+      {
+        "month": 2,
+        "avg_aqi": 267.3
+      },
+      {
+        "month": 3,
+        "avg_aqi": 195.4
+      },
+      {
+        "month": 4,
+        "avg_aqi": 136.1
+      },
+      {
+        "month": 5,
+        "avg_aqi": 114.4
+      },
+      {
+        "month": 6,
+        "avg_aqi": 103.7
+      },
+      {
+        "month": 7,
+        "avg_aqi": 100.2
+      },
+      {
+        "month": 8,
+        "avg_aqi": 99.2
+      },
+      {
+        "month": 9,
+        "avg_aqi": 61.5
+      },
+      {
+        "month": 10,
+        "avg_aqi": 92.5
+      },
+      {
+        "month": 11,
+        "avg_aqi": 253.1
+      },
+      {
+        "month": 12,
+        "avg_aqi": 250.6
+      }
+    ]
+  }
+}
