@@ -472,8 +472,9 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
             {hubs.map((hub) => {
               const isSelected =
                 !customPin &&
-                selectedLoc?.nearest_cpcb_city === hub.city &&
-                selectedLoc?.coverage_mode === "monitored_hub";
+                selectedLoc !== null &&
+                Math.abs(selectedLoc.location.lat - hub.lat) < 0.05 &&
+                Math.abs(selectedLoc.location.lon - hub.lon) < 0.05;
               return (
                 <CircleMarker
                   key={hub.city}
@@ -603,14 +604,9 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                         Historical Training Hub · {selectedLoc.nearest_cpcb_city}
                         <Info className="h-3 w-3 opacity-80" />
                       </span>
-                    ) : selectedLoc.coverage_mode === "monitored_hub" ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700">
-                        Reference City (Unseen in Training) · {selectedLoc.nearest_cpcb_city}
-                        <Info className="h-3 w-3 opacity-80" />
-                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-medium text-cyan-700">
-                        Rural / District Grid · {selectedLoc.distance_km} km from{" "}
+                        Unmonitored / Rural Grid · {selectedLoc.distance_km} km from{" "}
                         {selectedLoc.nearest_cpcb_city}
                         <Info className="h-3 w-3 opacity-80" />
                       </span>
@@ -618,7 +614,7 @@ export const IndiaOverview: React.FC<IndiaOverviewProps> = ({
                     <div className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-72 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600 shadow-lg group-hover:block">
                       {selectedLoc.is_historical_training_hub
                         ? "City included in the 2015–Jul 2020 Kaggle CPCB training dataset. Live AQI is still modeled from CAMS atmospheric grids + LightGBM (not a physical station feed)."
-                        : "Location was NOT part of the 2015–Jul 2020 CPCB training dataset. Zero-shot predictions use coarse ~40 km CAMS atmospheric grids + IDW regional seasonal baselines and carry higher local uncertainty."}
+                        : "Location was NOT part of the 2015–Jul 2020 CPCB training dataset. Zero-shot predictions use coarse ~40 km CAMS atmospheric grids + IDW regional seasonal baselines from the 3 nearest training hubs."}
                     </div>
                   </div>
 

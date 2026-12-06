@@ -22,20 +22,24 @@ def resolve_spatial_profile(
     hubs: list[dict],
     city_seasonal_profiles: dict[str, list[dict]],
 ) -> tuple[Literal["monitored_hub", "rural_grid"], str, float, list[dict]]:
-    """Determine coverage mode, nearest hub, distance_km, and 12-month seasonal profile."""
-    all_dists: list[tuple[float, dict]] = []
+    """
+    Resolve coverage mode, nearest historical CPCB hub, distance_km, and 12-month profile.
+    Only hubs with `is_historical_hub=True` count as monitored hubs so additional reference
+    locations like Bhubaneswar are never misclassified as `monitored_hub`.
+    """
     historical_dists: list[tuple[float, dict]] = []
-
     for hub in hubs:
-        d = haversine_km(lat, lon, float(hub["lat"]), float(hub["lon"]))
-        all_dists.append((d, hub))
         if hub.get("is_historical_hub", True):
+            d = haversine_km(lat, lon, float(hub["lat"]), float(hub["lon"]))
             historical_dists.append((d, hub))
 
-    all_dists.sort(key=lambda item: item[0])
-    historical_dists.sort(key=lambda item: item[0])
+    if not historical_dists:
+        for hub in hubs:
+            d = haversine_km(lat, lon, float(hub["lat"]), float(hub["lon"]))
+            historical_dists.append((d, hub))
 
-    nearest_dist, nearest_hub = all_dists[0]
+    historical_dists.sort(key=lambda item: item[0])
+    nearest_dist, nearest_hub = historical_dists[0]
     nearest_city = str(nearest_hub["city"])
     rounded_dist = round(float(nearest_dist), 1)
 
@@ -44,8 +48,9 @@ def resolve_spatial_profile(
         if profile:
             return "monitored_hub", nearest_city, rounded_dist, profile
 
-    # Rural / district coordinate > 25 km: 3-nearest historical hubs IDW (w_i = 1 / d_i^2)
-    k_nearest = historical_dists[:3] if historical_dists else all_dists[:3]
+    # Unmonitored city / rural / district coordinate (> 25 km from historical CPCB hub):
+    # 3-nearest historical hubs IDW (w_i = 1 / d_i^2)
+    k_nearest = historical_dists[:3]
     weights = [1.0 / (max(d, 1.0) ** 2) for d, _ in k_nearest]
     weight_sum = sum(weights) or 1.0
 
