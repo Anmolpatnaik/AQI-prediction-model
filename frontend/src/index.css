@@ -2,19 +2,101 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #F8FAFC;
-  color: #0F172A;
-  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+:root {
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Manrope Variable", Manrope, "Inter Variable", Inter, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #111318;
+    color: #F4F4F5;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+}
+
+@layer components {
+  .font-display-num {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .ap-hero-aqi {
+    font-family: var(--font-display);
+    font-size: clamp(64px, 8vw, 120px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .ap-sim-aqi {
+    font-family: var(--font-display);
+    font-size: clamp(56px, 5.5vw, 92px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .ap-location-heading {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 2.5vw, 36px);
+    font-weight: 600;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+  }
+
+  .ap-stat-lg {
+    font-family: var(--font-display);
+    font-size: clamp(24px, 2vw, 32px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+}
+
+.leaflet-container,
+.leaflet-tooltip,
+.leaflet-popup-content {
+  font-family: var(--font-sans) !important;
 }
 
 .leaflet-container {
-  background: #F1F5F9 !important;
-  font-family: inherit;
+  background: #14171D !important;
+}
+
+.recharts-wrapper,
+.recharts-surface text,
+.recharts-tooltip-wrapper {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums;
 }
 
 input[type="range"] {
-  accent-color: #0D9488;
+  accent-color: #14B8A6;
 }
 
 @keyframes airpulse-cloud-drift {

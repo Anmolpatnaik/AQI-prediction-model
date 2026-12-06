@@ -2,205 +2,168 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Info,
   Lock,
+  MapPin,
   RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
   apiClient,
   type SimulatePayload,
-  type SimulateResponse,
   type SimulatorPreset,
 } from "../api/client";
 import { AqiBadge, getCpcbMeta } from "../components/AqiBadge";
 import { CpcbScaleBar } from "../components/CpcbScaleBar";
 import { EnvironmentalScene } from "../components/EnvironmentalScene";
+import {
+  ShapAttributionCard,
+  type ShapChartItem,
+} from "../components/simulator/ShapAttributionCard";
+import {
+  DEFAULT_BHUBANESWAR_PAYLOAD,
+  GASEOUS_SLIDERS,
+  MONTHS,
+  PARTICULATE_SLIDERS,
+  UNIT_BY_FEATURE,
+  WEATHER_SLIDERS,
+  type SliderSpec,
+} from "../components/simulator/simulatorConfig";
 import { SectionCard } from "../components/ui/SectionCard";
+import {
+  locationToSimulatePayload,
+  useLocationContext,
+} from "../context/LocationContext";
 
-const DEFAULT_BHUBANESWAR_PAYLOAD: SimulatePayload = {
-  pm25: 42.0,
-  pm10: 88.0,
-  no2: 26.0,
-  so2: 11.0,
-  co: 0.78,
-  o3: 36.0,
-  temp_c: 31.5,
-  humidity_pct: 72.0,
-  wind_speed_kmh: 11.5,
-  pressure_hpa: 1008.0,
-  precip_mm: 0.0,
-  month: 5,
-  day_of_week: 2,
-};
+export const WhatIfSimulator: React.FC = () => {
+  const {
+    selectedLoc,
+    headerLocation,
+    loadingLoc,
+    locationVersion,
+    simulatorState,
+    setSimulatorState,
+  } = useLocationContext();
 
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-interface SliderSpec {
-  key: keyof SimulatePayload;
-  label: string;
-  unit: string;
-  min: number;
-  max: number;
-  step: number;
-}
-
-const PARTICULATE_SLIDERS: SliderSpec[] = [
-  { key: "pm25", label: "PM2.5 (Fine Particulate)", unit: "µg/m³", min: 0, max: 600, step: 1 },
-  { key: "pm10", label: "PM10 (Coarse Particulate)", unit: "µg/m³", min: 0, max: 800, step: 1 },
-];
-
-const GASEOUS_SLIDERS: SliderSpec[] = [
-  { key: "no2", label: "NO₂", unit: "µg/m³", min: 0, max: 300, step: 1 },
-  { key: "so2", label: "SO₂", unit: "µg/m³", min: 0, max: 150, step: 0.5 },
-  { key: "co", label: "CO", unit: "mg/m³", min: 0, max: 20, step: 0.05 },
-  { key: "o3", label: "O₃", unit: "µg/m³", min: 0, max: 250, step: 1 },
-];
-
-const WEATHER_SLIDERS: SliderSpec[] = [
-  { key: "temp_c", label: "Temperature", unit: "°C", min: 5, max: 48, step: 0.5 },
-  { key: "humidity_pct", label: "Humidity", unit: "%", min: 10, max: 100, step: 1 },
-  {
-    key: "wind_speed_kmh",
-    label: "Wind Speed",
-    unit: "km/h",
-    min: 0,
-    max: 50,
-    step: 0.5,
-  },
-  { key: "precip_mm", label: "Rainfall", unit: "mm", min: 0, max: 100, step: 0.5 },
-  {
-    key: "pressure_hpa",
-    label: "Surface Pressure",
-    unit: "hPa",
-    min: 980,
-    max: 1030,
-    step: 0.5,
-  },
-];
-
-const UNIT_BY_FEATURE: Record<string, string> = {
-  "PM2.5": "µg/m³",
-  PM10: "µg/m³",
-  NO2: "µg/m³",
-  SO2: "µg/m³",
-  CO: "mg/m³",
-  O3: "µg/m³",
-  temp_c: "°C",
-  humidity_pct: "%",
-  wind_speed_kmh: "km/h",
-  pressure_hpa: "hPa",
-  precip_mm: "mm",
-};
-
-interface WhatIfSimulatorProps {
-  handoffPayload: { label: string; payload: SimulatePayload } | null;
-}
-
-export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
-  handoffPayload,
-}) => {
   const [presets, setPresets] = useState<SimulatorPreset[]>([]);
-  const [activePresetId, setActivePresetId] = useState<string>("bhubaneswar_default");
-  const [sourceLabel, setSourceLabel] = useState<string>("Bhubaneswar (Typical Humid Day)");
-
-  const [payload, setPayload] = useState<SimulatePayload>(
-    handoffPayload?.payload || DEFAULT_BHUBANESWAR_PAYLOAD
-  );
-  const [resetAnchor, setResetAnchor] = useState<SimulatePayload>(
-    handoffPayload?.payload || DEFAULT_BHUBANESWAR_PAYLOAD
-  );
-  const [baselineResult, setBaselineResult] = useState<SimulateResponse | null>(null);
-  const [simResult, setSimResult] = useState<SimulateResponse | null>(null);
   const [simulating, setSimulating] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
-  const lockNextResultAsBaselineRef = useRef<boolean>(true);
-  const hasInitialResultRef = useRef<boolean>(false);
+  const simSeqRef = useRef<number>(0);
+  const lockNextResultAsBaselineRef = useRef<boolean>(false);
 
   useEffect(() => {
+    let active = true;
     apiClient
       .getPresets()
       .then((res) => {
-        setPresets(res.simulator_presets);
-        if (!handoffPayload && res.simulator_presets.length > 0) {
-          const def =
-            res.simulator_presets.find((p) => p.is_default) ||
-            res.simulator_presets[0];
-          setActivePresetId(def.id);
-          setSourceLabel(def.label);
-          lockNextResultAsBaselineRef.current = true;
-          setPayload(def.payload);
-          setResetAnchor(def.payload);
-        }
+        if (active) setPresets(res.simulator_presets);
       })
       .catch(() => {
-        // default fallback remains active
+        // fallback preset list remains usable
       });
-  }, [handoffPayload]);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
-    if (handoffPayload) {
-      setActivePresetId("custom_handoff");
-      setSourceLabel(`${handoffPayload.label} (Live Handoff)`);
-      lockNextResultAsBaselineRef.current = true;
-      setPayload(handoffPayload.payload);
-      setResetAnchor(handoffPayload.payload);
+    if (
+      simulatorState &&
+      simulatorState.forLocationVersion === locationVersion
+    ) {
+      return;
     }
-  }, [handoffPayload]);
 
-  // Immediate initial fetch (0ms) then 150ms debounced /api/simulate with AbortController
+    if (selectedLoc) {
+      const livePayload = locationToSimulatePayload(selectedLoc);
+      lockNextResultAsBaselineRef.current = true;
+      setSimulatorState({
+        mode: "live_location",
+        presetId: null,
+        sourceLabel: selectedLoc.location.name,
+        payload: livePayload,
+        resetAnchor: livePayload,
+        baselineResult: null,
+        simResult: null,
+        forLocationVersion: locationVersion,
+      });
+      return;
+    }
+
+    if (!loadingLoc) {
+      const fallbackPreset =
+        presets.find((p) => p.is_default) || presets[0] || null;
+      const fallbackPayload =
+        fallbackPreset?.payload || DEFAULT_BHUBANESWAR_PAYLOAD;
+      lockNextResultAsBaselineRef.current = true;
+      setSimulatorState({
+        mode: "preset",
+        presetId: fallbackPreset?.id || "bhubaneswar_default",
+        sourceLabel:
+          fallbackPreset?.label || "Bhubaneswar (Typical Humid Day)",
+        payload: fallbackPayload,
+        resetAnchor: fallbackPayload,
+        baselineResult: null,
+        simResult: null,
+        forLocationVersion: locationVersion,
+      });
+    }
+  }, [
+    selectedLoc,
+    loadingLoc,
+    locationVersion,
+    simulatorState,
+    presets,
+    setSimulatorState,
+  ]);
+
+  const activePayload = simulatorState?.payload ?? null;
+  const simResult = simulatorState?.simResult ?? null;
+  const baselineResult = simulatorState?.baselineResult ?? null;
+  const hasSimResult = Boolean(simResult);
+
   useEffect(() => {
-    const delayMs = hasInitialResultRef.current ? 150 : 0;
+    if (!activePayload) return;
+
+    const delayMs = hasSimResult ? 150 : 0;
     const timer = window.setTimeout(async () => {
       if (abortRef.current) {
         abortRef.current.abort();
       }
       const controller = new AbortController();
       abortRef.current = controller;
+      const reqSeq = ++simSeqRef.current;
+
       setSimulating(true);
       setError(null);
 
       try {
-        const res = await apiClient.simulate(payload, controller.signal);
-        if (controller.signal.aborted) return;
-        hasInitialResultRef.current = true;
-        setSimResult(res);
-        if (lockNextResultAsBaselineRef.current) {
-          setBaselineResult(res);
-          lockNextResultAsBaselineRef.current = false;
-        }
+        const res = await apiClient.simulate(activePayload, controller.signal);
+        if (controller.signal.aborted || simSeqRef.current !== reqSeq) return;
+        const shouldLockBaseline = lockNextResultAsBaselineRef.current;
+        lockNextResultAsBaselineRef.current = false;
+
+        setSimulatorState((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            simResult: res,
+            baselineResult:
+              shouldLockBaseline || !prev.baselineResult
+                ? res
+                : prev.baselineResult,
+          };
+        });
       } catch (err) {
-        if ((err as Error).name !== "AbortError") {
+        if (
+          (err as Error).name !== "AbortError" &&
+          simSeqRef.current === reqSeq
+        ) {
           setError(err instanceof Error ? err.message : "Simulation failed");
         }
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && simSeqRef.current === reqSeq) {
           setSimulating(false);
         }
       }
@@ -209,38 +172,78 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [payload]);
+  }, [activePayload, hasSimResult, setSimulatorState]);
 
   const handleSelectPreset = (preset: SimulatorPreset) => {
-    setActivePresetId(preset.id);
-    setSourceLabel(preset.label);
     lockNextResultAsBaselineRef.current = true;
-    hasInitialResultRef.current = false;
-    setSimResult(null);
-    setBaselineResult(null);
-    setPayload(preset.payload);
-    setResetAnchor(preset.payload);
+    setSimulatorState({
+      mode: "preset",
+      presetId: preset.id,
+      sourceLabel: preset.label,
+      payload: preset.payload,
+      resetAnchor: preset.payload,
+      baselineResult: null,
+      simResult: null,
+      forLocationVersion: locationVersion,
+    });
+  };
+
+  const handleUseLiveLocation = () => {
+    if (!selectedLoc) return;
+    const livePayload = locationToSimulatePayload(selectedLoc);
+    lockNextResultAsBaselineRef.current = true;
+    setSimulatorState({
+      mode: "live_location",
+      presetId: null,
+      sourceLabel: selectedLoc.location.name,
+      payload: livePayload,
+      resetAnchor: livePayload,
+      baselineResult: null,
+      simResult: null,
+      forLocationVersion: locationVersion,
+    });
   };
 
   const handleLockBaseline = () => {
-    if (simResult) {
-      setBaselineResult(simResult);
-      setResetAnchor(payload);
-    }
+    if (!simResult || !activePayload) return;
+    setSimulatorState((prev) =>
+      prev
+        ? {
+            ...prev,
+            baselineResult: simResult,
+            resetAnchor: activePayload,
+          }
+        : prev
+    );
   };
 
   const handleReset = () => {
-    setPayload(resetAnchor);
+    setSimulatorState((prev) =>
+      prev
+        ? {
+            ...prev,
+            payload: prev.resetAnchor,
+          }
+        : prev
+    );
   };
 
   const updateField = (key: keyof SimulatePayload, value: number) => {
-    setPayload((prev) => ({
-      ...prev,
-      [key]: Number.isFinite(value) ? value : 0,
-    }));
+    const cleanVal = Number.isFinite(value) ? value : 0;
+    setSimulatorState((prev) =>
+      prev
+        ? {
+            ...prev,
+            payload: {
+              ...prev.payload,
+              [key]: cleanVal,
+            },
+          }
+        : prev
+    );
   };
 
-  const top8Shap = useMemo(() => {
+  const top8Shap: ShapChartItem[] = useMemo(() => {
     if (!simResult) return [];
     return simResult.shap_contributions.slice(0, 8).map((item) => {
       const unit = UNIT_BY_FEATURE[item.feature];
@@ -253,7 +256,8 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
     });
   }, [simResult]);
 
-  const baselineAqi = baselineResult?.predicted_aqi ?? simResult?.predicted_aqi ?? 0;
+  const baselineAqi =
+    baselineResult?.predicted_aqi ?? simResult?.predicted_aqi ?? 0;
   const currentAqi = simResult?.predicted_aqi ?? 0;
   const absDelta = Math.round((currentAqi - baselineAqi) * 10) / 10;
   const pctDelta =
@@ -262,18 +266,22 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
       : 0;
   const currentMeta = getCpcbMeta(currentAqi);
 
-  const renderSliderCard = (spec: SliderSpec) => (
+  const displayPayload = activePayload || DEFAULT_BHUBANESWAR_PAYLOAD;
+  const isPresetMode = simulatorState?.mode === "preset";
+  const activePresetId = isPresetMode ? simulatorState?.presetId : null;
+
+  const renderSliderControl = (spec: SliderSpec) => (
     <div
       key={spec.key}
-      className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+      className="rounded-xl bg-[#14171D] px-4 py-3 transition-colors hover:bg-[#161A22]"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <label
           htmlFor={`sim-${spec.key}`}
-          className="text-xs font-semibold text-[#0F172A]"
+          className="text-xs font-medium text-[#E4E4E7] sm:text-sm"
         >
           {spec.label}{" "}
-          <span className="font-normal text-[#64748B]">({spec.unit})</span>
+          <span className="text-xs text-[#9CA3AF]">({spec.unit})</span>
         </label>
         <input
           type="number"
@@ -281,9 +289,10 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
           min={spec.min}
           max={spec.max}
           step={spec.step}
-          value={payload[spec.key]}
+          value={displayPayload[spec.key]}
           onChange={(e) => updateField(spec.key, parseFloat(e.target.value))}
-          className="w-20 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-right text-xs font-semibold tabular-nums text-[#0F766E] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/15"
+          disabled={!activePayload}
+          className="w-20 rounded-lg border border-[#2A2F3A] bg-[#111318] px-2.5 py-1 text-right text-xs font-semibold tabular-nums text-[#F4F4F5] transition-colors focus:border-[#14B8A6] focus:outline-none disabled:opacity-50"
         />
       </div>
       <input
@@ -292,11 +301,12 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
         min={spec.min}
         max={spec.max}
         step={spec.step}
-        value={payload[spec.key]}
+        value={displayPayload[spec.key]}
         onChange={(e) => updateField(spec.key, parseFloat(e.target.value))}
-        className="w-full cursor-pointer"
+        disabled={!activePayload}
+        className="w-full cursor-pointer accent-[#14B8A6] disabled:opacity-50"
       />
-      <div className="mt-1 flex justify-between text-[10px] tabular-nums text-[#64748B]">
+      <div className="mt-1 flex justify-between text-[11px] tabular-nums text-[#71717A]">
         <span>{spec.min}</span>
         <span>{spec.max}</span>
       </div>
@@ -305,13 +315,32 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Scenario & Experiment Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#2A2F3A] bg-[#1B1E25] p-3.5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B]">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#0D9488]" />
-            Scenarios:
+          {selectedLoc && (
+            <button
+              type="button"
+              onClick={handleUseLiveLocation}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                !isPresetMode
+                  ? "border-[#52525B] bg-[#262A34] text-[#F4F4F5]"
+                  : "border-[#2A2F3A] bg-[#14171D] text-[#9CA3AF] hover:border-[#3F4654] hover:text-[#F4F4F5]"
+              }`}
+            >
+              <MapPin
+                className={`h-3.5 w-3.5 ${
+                  !isPresetMode ? "text-[#14B8A6]" : "text-[#9CA3AF]"
+                }`}
+              />
+              Live Location: {selectedLoc.location.name}
+            </button>
+          )}
+
+          <span className="ml-1 inline-flex items-center gap-1.5 text-xs font-medium text-[#9CA3AF]">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#14B8A6]" />
+            Presets:
           </span>
+
           {(presets.length > 0
             ? presets
             : [
@@ -330,36 +359,33 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
                 key={preset.id}
                 type="button"
                 onClick={() => handleSelectPreset(preset)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
                   active
-                    ? "border border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E]"
-                    : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A]"
+                    ? "border-[#52525B] bg-[#262A34] text-[#F4F4F5]"
+                    : "border-[#2A2F3A] bg-[#14171D] text-[#9CA3AF] hover:border-[#3F4654] hover:text-[#F4F4F5]"
                 }`}
               >
                 {preset.label}
               </button>
             );
           })}
-          {activePresetId === "custom_handoff" && (
-            <span className="rounded-xl border border-[#99F6E4] bg-[#F0FDFA] px-3 py-1.5 text-xs font-semibold text-[#0F766E]">
-              {sourceLabel}
-            </span>
-          )}
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleLockBaseline}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#0D9488] hover:bg-[#F0FDFA] hover:text-[#0F766E]"
+            disabled={!simResult}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2F3A] bg-[#14171D] px-3.5 py-2 text-xs font-semibold text-[#F4F4F5] transition-colors hover:border-[#3F4654] hover:bg-[#232730] disabled:opacity-45"
           >
-            <Lock className="h-3.5 w-3.5 text-[#0D9488]" />
-            Lock as Baseline
+            <Lock className="h-3.5 w-3.5 text-[#14B8A6]" />
+            Lock Baseline
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#64748B] transition-colors hover:bg-slate-100 hover:text-[#0F172A]"
+            disabled={!activePayload}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2F3A] bg-[#14171D] px-3.5 py-2 text-xs font-semibold text-[#9CA3AF] transition-colors hover:border-[#3F4654] hover:text-[#F4F4F5] disabled:opacity-45"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset
@@ -367,23 +393,35 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
         </div>
       </div>
 
-      {/* Primary Visual Element: Baseline vs. Simulated AQI Comparison */}
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-700">
+        <div className="rounded-xl border border-red-500/35 bg-red-950/40 p-3.5 text-sm text-red-200">
           {error}
         </div>
       )}
 
       <SectionCard
+        variant="dark"
         title="Baseline vs. Simulated AQI Experiment"
-        subtitle={`Active scenario: ${sourceLabel}`}
+        subtitle={
+          simulatorState?.mode === "preset"
+            ? `Explicit Preset Scenario: ${simulatorState.sourceLabel} · Selected overview location remains ${headerLocation.name}`
+            : `Live Location Scenario: ${
+                selectedLoc?.location.name || headerLocation.name
+              } (${
+                selectedLoc?.is_live_atmospheric
+                  ? "CAMS Atmospheric Estimate"
+                  : "Loading environmental inputs..."
+              })`
+        }
         headerRight={
-          simulating ? (
-            <span className="rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2.5 py-1 text-[11px] font-medium text-[#0F766E]">
-              Recalculating...
+          simulating || !simResult ? (
+            <span className="rounded-full border border-[#2A2F3A] bg-[#14171D] px-3 py-1 text-xs font-medium text-[#14B8A6]">
+              {loadingLoc && !selectedLoc
+                ? `Loading ${headerLocation.name}...`
+                : "Recalculating..."}
             </span>
           ) : (
-            <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#64748B]">
+            <span className="rounded-full border border-[#2A2F3A] bg-[#14171D] px-3 py-1 text-xs font-medium text-[#9CA3AF]">
               LightGBM + TreeSHAP · 150 ms Debounce
             </span>
           )
@@ -391,124 +429,127 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
       >
         {!simResult ? (
           <div
-            className="grid grid-cols-1 gap-4 lg:grid-cols-12 animate-pulse"
+            className="grid animate-pulse grid-cols-1 gap-5 lg:grid-cols-12"
             aria-busy="true"
             aria-label="Loading simulated AQI prediction"
           >
-            <div className="min-h-[250px] sm:min-h-[280px] rounded-2xl bg-slate-900/90 p-6 flex flex-col justify-between lg:col-span-7">
+            <div className="flex min-h-[260px] flex-col justify-between rounded-2xl bg-[#14171D] p-6 sm:min-h-[290px] lg:col-span-7">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-3">
-                  <div className="h-5 w-40 rounded-full bg-white/15" />
-                  <div className="h-16 w-32 rounded-lg bg-white/20" />
+                  <div className="h-5 w-44 rounded-full bg-[#2A2F3A]" />
+                  <div className="h-16 w-32 rounded-lg bg-[#2A2F3A]" />
                 </div>
-                <div className="h-16 w-40 rounded-xl bg-white/10" />
+                <div className="h-16 w-40 rounded-xl bg-[#2A2F3A]" />
               </div>
-              <div className="h-12 w-full rounded-xl bg-white/10" />
+              <div className="h-12 w-full rounded-xl bg-[#2A2F3A]" />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-              <div className="h-28 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4" />
-              <div className="h-28 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4" />
+            <div className="rounded-2xl border border-[#2A2F3A] bg-[#14171D] p-5 lg:col-span-5">
+              <div className="h-24 rounded-xl bg-[#2A2F3A]/60" />
+              <div className="mt-4 h-24 rounded-xl bg-[#2A2F3A]/60" />
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Expressive Live Simulated Environmental Scene */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <EnvironmentalScene
               aqi={currentAqi}
               category={simResult.cpcb_category}
-              humidityPct={payload.humidity_pct}
-              windSpeedKmh={payload.wind_speed_kmh}
-              precipMm={payload.precip_mm}
+              humidityPct={displayPayload.humidity_pct}
+              windSpeedKmh={displayPayload.wind_speed_kmh}
+              precipMm={displayPayload.precip_mm}
               variant="compact"
-              className="lg:col-span-7"
+              className="border-[#2A2F3A] lg:col-span-7"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/45 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-200 backdrop-blur-sm ring-1 ring-white/15">
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: currentMeta.color }}
-                    />
-                    Simulated AQI Response
+              <div className="mt-auto flex flex-col gap-4 pt-6">
+                <div className="flex flex-col gap-3 rounded-2xl bg-[#111318]/80 p-4 backdrop-blur-sm ring-1 ring-white/10 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-[#E4E4E7] ring-1 ring-white/15">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: currentMeta.color }}
+                      />
+                      <span className="[overflow-wrap:break-word]">
+                        {isPresetMode
+                          ? "Preset AQI Simulation"
+                          : `${simulatorState?.sourceLabel || headerLocation.name} · Simulated`}
+                      </span>
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-4">
+                      <span className="ap-sim-aqi text-white">
+                        {Math.round(currentAqi)}
+                      </span>
+                      <span
+                        className="inline-flex items-center whitespace-nowrap rounded-full px-3.5 py-1 text-sm font-semibold text-[#111318]"
+                        style={{ backgroundColor: currentMeta.color }}
+                      >
+                        {simResult.cpcb_category}
+                      </span>
+                    </div>
                   </div>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-4">
-                    <span className="text-6xl font-extrabold leading-none tabular-nums tracking-tight text-white drop-shadow-md sm:text-7xl">
-                      {Math.round(currentAqi)}
-                    </span>
-                    <span
-                      className="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold text-slate-950 shadow-sm"
-                      style={{ backgroundColor: currentMeta.color }}
-                    >
-                      {simResult.cpcb_category}
-                    </span>
+
+                  <div className="shrink-0 rounded-xl border border-white/15 bg-[#111318]/75 px-3.5 py-2.5 text-sm">
+                    <div className="text-xs font-medium text-[#9CA3AF]">
+                      Simulated Weather
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-semibold tabular-nums text-[#F4F4F5]">
+                      <span className="whitespace-nowrap">{displayPayload.temp_c} °C</span>
+                      <span className="whitespace-nowrap">{displayPayload.humidity_pct}% RH</span>
+                      <span className="whitespace-nowrap">{displayPayload.wind_speed_kmh} km/h</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="shrink-0 rounded-xl border border-white/15 bg-slate-950/35 px-3.5 py-2.5 text-xs backdrop-blur-md">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-300">
-                    Simulated Weather
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-semibold tabular-nums text-white">
-                    <span>{payload.temp_c}°C</span>
-                    <span>{payload.humidity_pct}% RH</span>
-                    <span>{payload.wind_speed_kmh} km/h</span>
-                  </div>
+                <div className="rounded-xl bg-[#111318]/70 px-3.5 py-2 ring-1 ring-white/10">
+                  <CpcbScaleBar aqi={currentAqi} tone="dark" />
                 </div>
-              </div>
-
-              <div className="mt-4 rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 backdrop-blur-sm">
-                <CpcbScaleBar aqi={currentAqi} tone="dark" />
               </div>
             </EnvironmentalScene>
 
-            {/* Baseline vs. Delta Readout Stack */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-              {/* Baseline AQI */}
-              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                    Baseline AQI
-                  </div>
+            <div className="flex flex-col justify-between divide-y divide-[#2A2F3A] rounded-2xl border border-[#2A2F3A] bg-[#14171D] lg:col-span-5">
+              <div className="p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#9CA3AF] sm:text-sm">
+                    Baseline AQI ({isPresetMode ? "Preset" : headerLocation.name})
+                  </span>
                   <AqiBadge
                     aqi={baselineAqi}
                     category={baselineResult?.cpcb_category}
                     size="sm"
+                    tone="dark"
                   />
                 </div>
-                <div className="mt-2.5 text-4xl font-extrabold tabular-nums tracking-tight text-[#0F172A]">
+                <div className="font-display-num mt-2 text-5xl font-bold leading-none tracking-tight text-[#F4F4F5]">
                   {Math.round(baselineAqi)}
                 </div>
               </div>
 
-              {/* Net Absolute & Percentage Change */}
-              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                  Change vs. Baseline
+              <div className="p-5 sm:p-6">
+                <div className="text-xs font-medium text-[#9CA3AF] sm:text-sm">
+                  Net Change vs. Baseline
                 </div>
                 <div
-                  className={`mt-2.5 flex flex-wrap items-baseline gap-2 text-2xl font-extrabold tabular-nums sm:text-3xl ${
+                  className={`font-display-num mt-2 flex flex-wrap items-baseline gap-2.5 text-3xl font-bold leading-tight sm:text-4xl ${
                     absDelta < 0
-                      ? "text-[#0D9488]"
+                      ? "text-[#14B8A6]"
                       : absDelta > 0
-                        ? "text-[#EF4444]"
-                        : "text-[#0F172A]"
+                        ? "text-[#F87171]"
+                        : "text-[#F4F4F5]"
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
                     {absDelta < 0 ? (
-                      <ArrowDownRight className="h-5 w-5" />
+                      <ArrowDownRight className="h-6 w-6" />
                     ) : absDelta > 0 ? (
-                      <ArrowUpRight className="h-5 w-5" />
+                      <ArrowUpRight className="h-6 w-6" />
                     ) : null}
                     {absDelta > 0 ? `+${absDelta}` : `${absDelta}`} pts
                   </span>
-                  <span className="text-sm font-bold sm:text-base">
+                  <span className="whitespace-nowrap text-base font-semibold text-[#9CA3AF] sm:text-lg">
                     ({pctDelta > 0 ? `+${pctDelta}%` : `${pctDelta}%`})
                   </span>
                 </div>
-                <div className="mt-2 text-xs text-[#64748B]">
+                <div className="mt-2.5 text-sm text-[#9CA3AF]">
                   Primary SHAP driver:{" "}
-                  <strong className="text-[#0F172A]">
+                  <strong className="font-semibold text-[#F4F4F5]">
                     {simResult.dominant_driver || "PM2.5"}
                   </strong>
                 </div>
@@ -519,10 +560,10 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
 
         {simResult && (
           <div
-            className="mt-4 rounded-xl border bg-[#F8FAFC] px-4 py-3 text-xs leading-relaxed text-[#0F172A]"
-            style={{ borderColor: currentMeta.borderTint }}
+            className="mt-4 rounded-xl border-l-2 bg-[#14171D] px-4 py-3 text-sm leading-relaxed text-[#D4D4D8]"
+            style={{ borderLeftColor: currentMeta.color }}
           >
-            <strong className="mr-1.5" style={{ color: currentMeta.textColor }}>
+            <strong className="mr-1.5 font-semibold text-[#F4F4F5]">
               CPCB Health Advisory:
             </strong>
             {simResult.advisory}
@@ -530,47 +571,49 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
         )}
       </SectionCard>
 
-      {/* Main 2-Column Workspace: Controls (Left) + SHAP Attribution (Right) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left Column: Logical Control Groups */}
         <div className="space-y-5 lg:col-span-6">
           <SectionCard
+            variant="dark"
             title="Particulate Matter Levers"
             subtitle="Primary inhalable particulate concentrations"
           >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {PARTICULATE_SLIDERS.map(renderSliderCard)}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {PARTICULATE_SLIDERS.map(renderSliderControl)}
             </div>
           </SectionCard>
 
           <SectionCard
+            variant="dark"
             title="Gaseous Pollutant Levers"
             subtitle="Combustion, industrial & photochemical gases"
           >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {GASEOUS_SLIDERS.map(renderSliderCard)}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {GASEOUS_SLIDERS.map(renderSliderControl)}
             </div>
           </SectionCard>
 
           <SectionCard
+            variant="dark"
             title="Meteorology & Calendar Context"
             subtitle="Atmospheric dispersion conditions & seasonality"
           >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {WEATHER_SLIDERS.map(renderSliderCard)}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {WEATHER_SLIDERS.map(renderSliderControl)}
 
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-                <span className="mb-2 block text-xs font-semibold text-[#0F172A]">
+              <div className="rounded-xl bg-[#14171D] px-4 py-3">
+                <span className="mb-2 block text-xs font-medium text-[#E4E4E7] sm:text-sm">
                   Month &amp; Day Type
                 </span>
                 <div className="flex items-center gap-2">
                   <select
                     aria-label="Month"
-                    value={payload.month}
+                    value={displayPayload.month}
                     onChange={(e) =>
                       updateField("month", parseInt(e.target.value, 10))
                     }
-                    className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs font-medium text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
+                    disabled={!activePayload}
+                    className="flex-1 rounded-lg border border-[#2A2F3A] bg-[#111318] px-2.5 py-2 text-xs font-medium text-[#F4F4F5] focus:border-[#14B8A6] focus:outline-none disabled:opacity-50"
                   >
                     {MONTHS.map((m, idx) => (
                       <option key={m} value={idx + 1}>
@@ -580,11 +623,12 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
                   </select>
                   <select
                     aria-label="Day type"
-                    value={payload.day_of_week >= 5 ? 6 : 2}
+                    value={displayPayload.day_of_week >= 5 ? 6 : 2}
                     onChange={(e) =>
                       updateField("day_of_week", parseInt(e.target.value, 10))
                     }
-                    className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs font-medium text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
+                    disabled={!activePayload}
+                    className="flex-1 rounded-lg border border-[#2A2F3A] bg-[#111318] px-2.5 py-2 text-xs font-medium text-[#F4F4F5] focus:border-[#14B8A6] focus:outline-none disabled:opacity-50"
                   >
                     <option value={2}>Weekday</option>
                     <option value={6}>Weekend</option>
@@ -595,101 +639,13 @@ export const WhatIfSimulator: React.FC<WhatIfSimulatorProps> = ({
           </SectionCard>
         </div>
 
-        {/* Right Column: Live SHAP Contribution Waterfall + Scientific Disclaimer */}
-        <div className="space-y-5 lg:col-span-6">
-          <SectionCard
-            title="Live SHAP Feature Contributions"
-            subtitle={`Top 8 features pushing AQI up (red) or down (teal) from LightGBM base expectation (${
-              simResult?.shap_base_value ?? "—"
-            })`}
-            headerRight={
-              <div className="flex items-center gap-3 text-[11px] font-medium">
-                <span className="inline-flex items-center gap-1 text-[#B91C1C]">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#EF4444]" />
-                  Increases AQI
-                </span>
-                <span className="inline-flex items-center gap-1 text-[#0F766E]">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#0D9488]" />
-                  Reduces AQI
-                </span>
-              </div>
-            }
-          >
-            <div className="h-[420px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={top8Shap}
-                  layout="vertical"
-                  margin={{ top: 8, right: 24, left: 16, bottom: 8 }}
-                >
-                  <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" />
-                  <XAxis
-                    type="number"
-                    tick={{ fill: "#64748B", fontSize: 11 }}
-                    axisLine={{ stroke: "#E2E8F0" }}
-                    label={{
-                      value: "SHAP Contribution (AQI Points)",
-                      position: "insideBottom",
-                      offset: -2,
-                      fill: "#64748B",
-                      fontSize: 11,
-                    }}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="displayLabel"
-                    width={175}
-                    tick={{ fill: "#0F172A", fontSize: 11 }}
-                    axisLine={{ stroke: "#E2E8F0" }}
-                  />
-                  <ReferenceLine x={0} stroke="#64748B" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#FFFFFF",
-                      borderColor: "#E2E8F0",
-                      borderRadius: "10px",
-                      color: "#0F172A",
-                      fontSize: "12px",
-                    }}
-                    formatter={(val: number) => [
-                      `${val > 0 ? "+" : ""}${val} AQI pts`,
-                      "SHAP Impact",
-                    ]}
-                  />
-                  <Bar dataKey="shap_value" radius={[4, 4, 4, 4]}>
-                    {top8Shap.map((entry) => (
-                      <Cell
-                        key={entry.feature}
-                        fill={entry.shap_value >= 0 ? "#EF4444" : "#0D9488"}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </SectionCard>
-
-          <div className="flex items-start gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0D9488]" />
-            <div className="space-y-1 text-xs leading-relaxed text-[#64748B]">
-              <div className="font-semibold text-[#0F172A]">
-                Interpretation Note — Model Sensitivity vs. Causal Policy Outcome
-              </div>
-              <p>
-                Simulated AQI values and SHAP attributions reflect the{" "}
-                <strong className="text-[#0F172A]">
-                  trained LightGBM estimator&apos;s learned statistical response
-                </strong>{" "}
-                to hypothetical feature inputs, not proven causal outcomes of a
-                real-world policy intervention. In atmospheric reality, emissions
-                sources co-vary (e.g., traffic reductions simultaneously alter
-                PM2.5, PM10, NO₂, and CO) and meteorological dispersion varies
-                non-linearly.
-              </p>
-            </div>
-          </div>
-        </div>
+        <ShapAttributionCard
+          shapBaseValue={simResult?.shap_base_value}
+          data={top8Shap}
+        />
       </div>
     </div>
   );
 };
+
+export default WhatIfSimulator;

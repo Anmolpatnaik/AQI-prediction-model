@@ -52,7 +52,7 @@ export const CpcbScaleBar: React.FC<CpcbScaleBarProps> = ({
     <div className={`w-full ${className}`}>
       {!compact && (
         <div
-          className={`mb-1.5 grid grid-cols-6 gap-1 text-center text-[10px] font-medium ${
+          className={`mb-1.5 hidden grid-cols-6 gap-1 text-center text-[11px] font-medium sm:grid ${
             isDark ? "text-slate-200/90" : "text-[#64748B]"
           }`}
         >
@@ -61,11 +61,11 @@ export const CpcbScaleBar: React.FC<CpcbScaleBarProps> = ({
             return (
               <span
                 key={item.category}
-                className={`truncate ${
+                className={`px-0.5 leading-tight ${
                   isCurrent
                     ? isDark
-                      ? "font-bold text-white"
-                      : "font-bold text-[#0F172A]"
+                      ? "font-semibold text-white"
+                      : "font-semibold text-[#0F172A]"
                     : ""
                 }`}
                 title={`${item.category} (${item.range})`}

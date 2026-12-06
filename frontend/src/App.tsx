@@ -1,19 +1,23 @@
-import React, { useEffect, useState } from "react";
-import { apiClient, type HealthResponse, type SimulatePayload } from "./api/client";
-import { Footer } from "./components/Footer";
-import { Navbar, type WorkspaceTab } from "./components/Navbar";
+import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { apiClient, type HealthResponse } from "./api/client";
+import { DashboardLayout, type WorkspaceTab } from "./components/DashboardLayout";
+import { LocationProvider } from "./context/LocationContext";
 import { IndiaOverview } from "./pages/IndiaOverview";
-import { MlHygieneLab } from "./pages/MlHygieneLab";
-import { WhatIfSimulator } from "./pages/WhatIfSimulator";
 
-export const App: React.FC = () => {
+const WhatIfSimulator = lazy(() => import("./pages/WhatIfSimulator"));
+const MlHygieneLab = lazy(() => import("./pages/MlHygieneLab"));
+
+const WorkspaceFallback: React.FC = () => (
+  <div className="mx-auto w-full max-w-[1440px] animate-pulse space-y-5 px-4 py-6 sm:px-6">
+    <div className="h-14 rounded-2xl border border-[#2A2F3A] bg-[#1B1E25]" />
+    <div className="h-72 rounded-2xl border border-[#2A2F3A] bg-[#1B1E25]" />
+  </div>
+);
+
+const AppShell: React.FC = () => {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<boolean>(false);
-  const [handoffPayload, setHandoffPayload] = useState<{
-    label: string;
-    payload: SimulatePayload;
-  } | null>(null);
 
   useEffect(() => {
     apiClient
@@ -27,33 +31,37 @@ export const App: React.FC = () => {
       });
   }, []);
 
-  const handleOpenInSimulator = (label: string, payload: SimulatePayload) => {
-    setHandoffPayload({ label, payload });
+  const handleOpenInSimulator = useCallback(() => {
     setActiveTab("simulator");
-  };
+  }, []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A]">
-      <Navbar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        health={health}
-        healthError={healthError}
-      />
+    <DashboardLayout
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      health={health}
+      healthError={healthError}
+    >
+      {activeTab === "overview" && (
+        <IndiaOverview onOpenInSimulator={handleOpenInSimulator} />
+      )}
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 overflow-x-hidden px-4 py-5 sm:px-6">
-        {activeTab === "overview" && (
-          <IndiaOverview onOpenInSimulator={handleOpenInSimulator} />
-        )}
-        {activeTab === "simulator" && (
-          <WhatIfSimulator handoffPayload={handoffPayload} />
-        )}
-        {activeTab === "lab" && <MlHygieneLab />}
-      </main>
-
-      <Footer />
-    </div>
+      {activeTab !== "overview" && (
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6">
+          <Suspense fallback={<WorkspaceFallback />}>
+            {activeTab === "simulator" && <WhatIfSimulator />}
+            {activeTab === "lab" && <MlHygieneLab />}
+          </Suspense>
+        </div>
+      )}
+    </DashboardLayout>
   );
 };
+
+export const App: React.FC = () => (
+  <LocationProvider>
+    <AppShell />
+  </LocationProvider>
+);
 
 export default App;
